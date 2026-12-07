@@ -1,0 +1,13 @@
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CDLN4…7WD6   5b3a8b4f   ✓         fresh     —
+ℹ registry  CAMXQ…HIOP   9c30dfc4   ✓         fresh     —
+ℹ beacon    CBW5T…WRVA   66bb8464   ✓         fresh     —
+ℹ vault     CBTAX…RCWV   73732b3b   ✓         fresh     brl
+ℹ credit    CDMWG…E5CJ   af2284fa   ✓         fresh     registry, vault
+ℹ group     CC6J2…IQAF   16b428df   ✓         fresh     brl, vault, credit, beacon
+exit=0

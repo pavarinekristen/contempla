@@ -72,6 +72,9 @@ export default defineConfig({
       },
     },
   },
+  // Bindings TypeScript de cada contrato, gerados a cada deploy: o `ctg status --strict`
+  // confere que estão em dia com o que está implantado.
+  frontend: { bindingsOutput: "./bindings" },
   postDeploy: [
     { contract: "vault", method: "set_authorities", args: { group: forInvoke(contractId("group")), credit: forInvoke(contractId("credit")) } },
     { contract: "credit", method: "set_group", args: { group: forInvoke(contractId("group")) } },
@@ -85,6 +88,7 @@ export default defineConfig({
       ...reads,
       { contract: "brl", method: "symbol", expect: { matcher: "contains", value: "tBRL" } },
       { contract: "beacon", method: "version", expect: "1" },
+      { contract: "group", method: "version", expect: "1" },
     ],
   },
   networks: {

@@ -1,0 +1,55 @@
+$ npx ctg deploy --force --network testnet --source admin   # 2026-12-07T18:20:32Z, grafo com o código de verdade
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] brl
+ℹ   Contract ID: CDLN45WJRBZJDPBWPA7J2ZSYJHLWMMVXZGGWK6OYT45D4JSVJ2R37WD6
+ℹ [deployed] registry
+ℹ   Contract ID: CAMXQIEG2SXS4HSENILIQRP5E3NXLVFS3VOSBSLHYXQ6K6MWP7ECHIOP
+ℹ [deployed] beacon
+ℹ   Contract ID: CBW5TCZJ7TQZLXYB4Z4LFAJNVK6SWFTYGE4563MDBTRKQBJZIBIMWRVA
+ℹ [deployed] vault
+ℹ   Contract ID: CBTAXJP47GARQG2RQ24FZEAJY6AVDWZPDFIVZUTEGRRLCKPERB7DRCWV
+ℹ [deployed] credit
+ℹ   Contract ID: CDMWGAR5W2MFYC46UPCVRL6GMX7TAGFMLLX4E4J4O6ILTENYK64KE5CJ
+ℹ [deployed] group
+ℹ   Contract ID: CC6J2R5NAHXXLOR4TTCVKKMUDUS76RQCNWZ4BDVWWD6LABXG3UIFIQAF
+ℹ Artifacts updated: caatinga.artifacts.json
+
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
+  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
+
+✔ Bindings generated
+ℹ   brl → ./bindings/brl
+ℹ   registry → ./bindings/registry
+ℹ   beacon → ./bindings/beacon
+ℹ   vault → ./bindings/vault
+ℹ   credit → ./bindings/credit
+ℹ   group → ./bindings/group
+
+ℹ Next:
+ℹ   npm run dev
+
+real	1m26.452s
+user	0m54.647s
+sys	0m26.659s
+exit=0

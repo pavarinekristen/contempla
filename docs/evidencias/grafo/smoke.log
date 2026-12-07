@@ -1,0 +1,11 @@
+$ npx ctg smoke --network testnet --source admin   # 2026-12-07T18:22:46Z
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (7 reads)
+exit=0
