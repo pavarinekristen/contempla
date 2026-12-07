@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contratos:
+    name: Contratos, testes e o grafo implantado na testnet
+    runs-on: ubuntu-24.04
+    env:
+      # A loja credenciada da demonstração (endereço público), para as leituras do smoke
+      # sem a identidade `loja` da máquina de quem implantou.
+      CONTEMPLA_LOJA: GAHCXIH7EFF635NYLPVLMILXA4EUV4YJHJL7OMRYHCKVNLSFBXLT6RV7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Rust 1.100.1 com wasm32v1-none
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --target wasm32v1-none
+          rustup default 1.100.1
+
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Stellar CLI 28.0.0 (a última testada pelo Caatinga 3.14.1)
+        run: |
+          curl -fsSL -o /tmp/stellar.tar.gz https://github.com/stellar/stellar-cli/releases/download/v28.0.0/stellar-cli-28.0.0-x86_64-unknown-linux-gnu.tar.gz
+          echo "207544486734fccb4df1afc4a7745478f9f1e21688b2f9506f0ef36f60ce3fdc  /tmp/stellar.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/stellar.tar.gz -C "$HOME/.local/bin" stellar
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      - name: ctg build dos seis contratos e as duas versões do group e do beacon
+        run: npm run build
+
+      - name: Testes dos contratos (com os WASM reais e duas rodadas reais do drand)
+        run: cargo test
+
+      - name: shellcheck dos scripts
+        run: shellcheck -x scripts/*.sh
+
+      - name: WASM compilado igual ao registrado no caatinga.artifacts.json e ao que a testnet executa
+        run: bash scripts/check-wasm.sh
+
+      # As leituras precisam de uma conta que exista na rede: criada aqui, financiada pelo
+      # friendbot da testnet e jogada fora com o runner. Nenhum segredo do repositório.
+      - name: Identidade descartável na testnet (friendbot)
+        timeout-minutes: 3
+        run: |
+          stellar keys generate ci
+          for i in 1 2 3; do
+            stellar keys fund ci --network testnet && exit 0
+            sleep 15
+          done
+          exit 1
+
+      # --skip-deploy: o grafo implantado não muda no CI (um deploy aqui criaria contratos
+      # novos, sem o wire). Fica o build e o smoke contra o que está na testnet.
+      - name: ctg regression (build e smoke contra o grafo implantado)
+        timeout-minutes: 10
+        run: npx ctg regression --network testnet --source ci --skip-test --skip-deploy --skip-generate
+
+      - name: ctg ci run (doctor e smoke)
+        timeout-minutes: 10
+        run: npx ctg ci run --network testnet --source ci
+
+      - name: ctg status --strict (contratos implantados e bindings em dia)
+        run: npx ctg status --network testnet --strict

@@ -1,4 +1,4 @@
-$ npx ctg smoke --network testnet --source admin   # 2026-12-07T18:22:46Z
+$ npx ctg smoke --network testnet --source admin   # 2026-12-07T20:40:34Z, grafo da demonstração
 ℹ Network: testnet (flag)
 ✔ vault.is_wired
 ✔ credit.is_wired

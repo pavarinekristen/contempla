@@ -21,13 +21,17 @@ const contractId = (name: string) => "${contracts." + name + ".contractId}";
 const forInvoke = (text: string) => "\\" + text;
 const forRead = (text: string) => "\\\\" + text;
 
+// A loja credenciada: a identidade `loja` desta máquina ou, no CI (sem essa identidade), o
+// endereço em CONTEMPLA_LOJA.
+const LOJA = process.env.CONTEMPLA_LOJA ?? "loja";
+
 const wasm = (name: string) => `./target/wasm32v1-none/release/${name}.wasm`;
 
 const reads = [
   { contract: "vault", method: "is_wired", args: { group: forRead(contractId("group")), credit: forRead(contractId("credit")) }, expect: "true" },
   { contract: "credit", method: "is_wired", args: { group: forRead(contractId("group")) }, expect: "true" },
   { contract: "group", method: "is_beacon", args: { beacon: forRead(contractId("beacon")) }, expect: "true" },
-  { contract: "registry", method: "is_accredited", args: { store: "loja" }, expect: "true" },
+  { contract: "registry", method: "is_accredited", args: { store: LOJA }, expect: "true" },
 ];
 
 export default defineConfig({
@@ -79,7 +83,7 @@ export default defineConfig({
     { contract: "vault", method: "set_authorities", args: { group: forInvoke(contractId("group")), credit: forInvoke(contractId("credit")) } },
     { contract: "credit", method: "set_group", args: { group: forInvoke(contractId("group")) } },
     { contract: "group", method: "set_beacon", args: { beacon: forInvoke(contractId("beacon")) } },
-    { contract: "registry", method: "accredit", args: { store: "loja", category: forInvoke("veiculo") } },
+    { contract: "registry", method: "accredit", args: { store: LOJA, category: forInvoke("veiculo") } },
   ],
   postDeployRead: reads,
   smoke: {

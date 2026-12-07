@@ -17,30 +17,56 @@ NET=(--network testnet)
 MEMBROS=(ana bruno carla davi)
 TBRL=10000000 # 1 tBRL, com 7 casas
 GENESIS=1692803367
+HORIZON=https://horizon-testnet.stellar.org
+declare -A WON # membro -> assembleia e forma em que foi contemplado
 
 # Números grandes levam uma barra invertida na frente: sem ela, o Caatinga 3.14.1 os trata
 # como apelidos de identidade (issue #356).
 num() { printf '\\%s' "$1"; }
 
-# Envia uma transação; imprime o link dela no explorador, ou o erro e para.
+# Última transação de uma identidade, pelo Horizon.
+last_tx() {
+  curl -fsS "$HORIZON/accounts/$(stellar keys address "$1")/transactions?order=desc&limit=1" | jq -r '._embedded.records[0].hash // empty'
+}
+
+# Opções do ctg (antes do `--`) que podem vir como primeiro argumento.
+split_opts() {
+  OPTS=()
+  if [[ ${1:-} == --no-resolve-aliases ]]; then OPTS=(--no-resolve-aliases); fi
+}
+
+# Envia uma transação; imprime o link dela no explorador, ou o erro e para. O `ctg invoke`
+# só às vezes repete o link que o Stellar CLI imprime (ver FRICTION_LOG.md); quando falta,
+# o hash vem do Horizon: a transação mais nova de quem assinou, que muda com esta.
 tx() {
   local who=$1 target=$2
   shift 2
-  local out
-  if ! out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" -- "$@" 2>&1); then
+  split_opts "$@"
+  ((${#OPTS[@]})) && shift
+  local before out link=""
+  before=$(last_tx "$who" || true)
+  if ! out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" "${OPTS[@]}" -- "$@" 2>&1); then
     echo "  ✗ $target falhou:"
     grep -E "Error|error|Hint|Code" <<<"$out" | sed 's/^/    /'
     exit 1
   fi
-  echo "  ✓ $who: $target  $(grep -o 'https://stellar.expert[^ ]*' <<<"$out" | tail -1)"
+  link=$(grep -o 'https://stellar.expert[^ ]*' <<<"$out" | tail -1 || true)
+  local i h
+  for ((i = 0; i < 10 && ${#link} == 0; i++)); do
+    h=$(last_tx "$who" || true)
+    if [[ -n $h && $h != "$before" ]]; then link="https://stellar.expert/explorer/testnet/tx/$h"; else sleep 2; fi
+  done
+  echo "  ✓ $who: $target  ${link:-(hash não encontrado no Horizon)}"
 }
 
 # Tenta uma transação que tem de ser recusada; mostra o motivo.
 refused() {
   local who=$1 target=$2
   shift 2
+  split_opts "$@"
+  ((${#OPTS[@]})) && shift
   local out
-  if out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" -- "$@" 2>&1); then
+  if out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" "${OPTS[@]}" -- "$@" 2>&1); then
     echo "  ✗ $target deveria ter sido recusado"
     exit 1
   fi
@@ -76,7 +102,7 @@ assembly() {
   wait_until $((deadline + 6)) "prazo da assembleia"
   tx loja group.close_assembly
   local round
-  round=$(rd group.state | jq -r '.phase[1]')
+  round=$(rd group.state | jq -r '.phase.Drawing[0]')
   echo "    (qualquer um fecha; aqui, a loja) rodada do drand fixada: $round, que ainda não saiu"
   wait_until $((GENESIS + (round - 1) * 3 + 4)) "a rodada $round do drand sair"
   local drand point
@@ -88,9 +114,12 @@ assembly() {
     local info
     info=$(rd group.member --member "$m")
     if [[ $(jq -r .contemplated <<<"$info") == true ]]; then
-      local how="sorteio"
-      [[ $(jq -r .prepaid <<<"$info") != 0 ]] && how="lance (antecipou $(($(jq -r .prepaid <<<"$info") / TBRL)) tBRL)"
-      echo "    $m: contemplado ($how) | carta $(rd credit.letter --holder "$m")"
+      if [[ -z ${WON[$m]:-} ]]; then
+        local how="sorteio"
+        [[ $(jq -r .prepaid <<<"$info") != 0 ]] && how="lance, antecipou $(($(jq -r .prepaid <<<"$info") / TBRL)) tBRL"
+        WON[$m]="na assembleia $n ($how)"
+      fi
+      echo "    $m: contemplado ${WON[$m]} | carta $(rd credit.letter --holder "$m")"
     else
       echo "    $m: ainda não"
     fi
@@ -114,10 +143,12 @@ tx admin group.start
 
 echo
 echo "== Parcelas da assembleia 1 (uma assinatura do membro cobre group, vault e brl)"
+# Pagar pelo outro sem a assinatura dele é recusado pelo contrato (testes de autorização do
+# group). Aqui não dá para encenar: o Stellar CLI assina a autorização de qualquer
+# identidade cuja chave esteja nesta máquina (ver FRICTION_LOG.md).
 for m in "${MEMBROS[@]}"; do
   tx "$m" group.pay --member "$m"
 done
-refused golpe group.pay --member ana
 echo "== Lances (antecipação de parcelas): Bruno 300 tBRL, Carla 200 tBRL"
 tx bruno group.bid --member bruno --amount "$(num $((300 * TBRL)))"
 tx carla group.bid --member carla --amount "$(num $((200 * TBRL)))"

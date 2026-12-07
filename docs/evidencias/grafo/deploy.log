@@ -1,19 +1,21 @@
-$ npx ctg deploy --force --network testnet --source admin   # 2026-12-07T18:20:32Z, grafo com o código de verdade
+$ npx ctg deploy --force --network testnet --source admin   # 2026-12-07T20:29:14Z, grafo limpo para a demonstração
 ℹ Network: testnet (flag)
+⚠ WASM for "credit" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
+⚠ WASM for "group" may be stale: contract sources under src/ are newer than the WASM file. Run `ctg build` before deploy.
 ✔ Deploy complete
 
 ℹ [deployed] brl
-ℹ   Contract ID: CDLN45WJRBZJDPBWPA7J2ZSYJHLWMMVXZGGWK6OYT45D4JSVJ2R37WD6
+ℹ   Contract ID: CAEGKRF3BKFKZBCZGTSFHMOEKRQTLXEXZMX2K63GVI2OZ6MCOTITOCMB
 ℹ [deployed] registry
-ℹ   Contract ID: CAMXQIEG2SXS4HSENILIQRP5E3NXLVFS3VOSBSLHYXQ6K6MWP7ECHIOP
+ℹ   Contract ID: CCVOKW2G2CHNN2ISIX7QJUXDEQPE3TSZHFQUR7L2CZFKSCOSYHWBELYB
 ℹ [deployed] beacon
-ℹ   Contract ID: CBW5TCZJ7TQZLXYB4Z4LFAJNVK6SWFTYGE4563MDBTRKQBJZIBIMWRVA
+ℹ   Contract ID: CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5
 ℹ [deployed] vault
-ℹ   Contract ID: CBTAXJP47GARQG2RQ24FZEAJY6AVDWZPDFIVZUTEGRRLCKPERB7DRCWV
+ℹ   Contract ID: CATOKAGW3XB4PK4H7NJQH4AVF56PYXOK34LKNPUMMXHOTN2JUWRWV5YP
 ℹ [deployed] credit
-ℹ   Contract ID: CDMWGAR5W2MFYC46UPCVRL6GMX7TAGFMLLX4E4J4O6ILTENYK64KE5CJ
+ℹ   Contract ID: CDJAGVCGESDSLQSWMQ5NVNJ4K66VQCJGKIBY6H7VEOS6WD5FQTDK2UVI
 ℹ [deployed] group
-ℹ   Contract ID: CC6J2R5NAHXXLOR4TTCVKKMUDUS76RQCNWZ4BDVWWD6LABXG3UIFIQAF
+ℹ   Contract ID: CDYTW4TR3YO435LU3R2FIVKKY6UCTSHJ2BJP6QLEGDP5TY7PCXJKBNRA
 ℹ Artifacts updated: caatinga.artifacts.json
 
 ✔ Wire complete
@@ -25,18 +27,6 @@ $ npx ctg deploy --force --network testnet --source admin   # 2026-12-07T18:20:3
 ℹ   credit.is_wired
 ℹ   group.is_beacon
 ℹ   registry.is_accredited
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
-Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
-  Pin @stellar/stellar-sdk to the last-tested version in package.json, or update Caatinga fixtures after validating generate output.
 
 ✔ Bindings generated
 ℹ   brl → ./bindings/brl
@@ -48,8 +38,4 @@ Warning: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; bindi
 
 ℹ Next:
 ℹ   npm run dev
-
-real	1m26.452s
-user	0m54.647s
-sys	0m26.659s
 exit=0
