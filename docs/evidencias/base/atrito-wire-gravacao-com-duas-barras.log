@@ -1,0 +1,14 @@
+$ npx ctg wire --network testnet --source admin   # execução 1, 2026-12-07T17:25:56Z
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Command failed: stellar contract invoke --id CBCSMEOGPGXCLXXC5AOOCKLI67MHUHLPKT6COEMTH5VHTRVJYMSAB24G --source-account admin --network testnet -- set_authorities --group \CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW --credit \CDQEB6ZFC3FSJFENDY3SXCDHMKNTF44EQXOCQR2UVOUSFO2PUJKFQSML
+
+  Code: CAATINGA_INVOKE_FAILED
+
+  Hint: ❌ error: Account alias "\CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW" not Found
+──────────────────────────────────────────────────
+
+exit=1

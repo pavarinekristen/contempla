@@ -1,0 +1,14 @@
+$ npx ctg wire --network testnet --source admin   # execução 1, 2026-12-07T17:23:56Z
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Method arg "group" looks like a CLI identity alias but could not be resolved to an Address.
+
+  Code: CAATINGA_ADDRESS_ALIAS_UNRESOLVED
+
+  Hint: expected Address (G...), got identity alias "CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW". If the value is a plain String arg, escape it with a leading backslash ("\CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW") or pass --no-resolve-aliases. Otherwise use ${source.address} or pass the resolved G... address.
+──────────────────────────────────────────────────
+
+exit=1

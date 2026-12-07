@@ -1,0 +1,61 @@
+$ npx ctg status --network testnet   # 2026-12-07T17:27:55Z
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CDHS7…3PUT   5b3a8b4f   ✓         unknown   —
+ℹ registry  CAXJH…QELO   9c30dfc4   ✓         unknown   —
+ℹ beacon    CCG4Z…5GGU   038dba28   ✓         unknown   —
+ℹ vault     CBCSM…B24G   a11f2246   ✓         unknown   brl
+ℹ credit    CDQEB…QSML   b39e75b1   ✓         unknown   registry, vault
+ℹ group     CABTC…KKMW   0df048a5   ✓         unknown   brl, vault, credit, beacon
+⚠ Bindings unknown for brl (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+⚠ Bindings unknown for registry (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+⚠ Bindings unknown for beacon (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+⚠ Bindings unknown for vault (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+⚠ Bindings unknown for credit (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+⚠ Bindings unknown for group (frontend bindings are not configured)
+⚠   Add a frontend section to caatinga.config.ts:
+⚠ 
+⚠     frontend: {
+⚠       bindingsOutput: "./src/contracts/generated"
+⚠     }
+⚠ 
+⚠   Bindings are written to that directory, one subdirectory per contract.
+exit=0

@@ -1,0 +1,117 @@
+{
+  "project": "contempla",
+  "networks": [
+    {
+      "network": "testnet",
+      "contracts": [
+        {
+          "name": "brl",
+          "deployed": true,
+          "contractId": "CDHS7M7PVFGC2OPMSK3YOJEU3C4YABDLL4IJCEXMZVV2HEU7TDZB3PUT",
+          "wasmHash": "5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179",
+          "deployedAt": "2026-12-07T17:22:20.271Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "brl",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        },
+        {
+          "name": "registry",
+          "deployed": true,
+          "contractId": "CAXJHKJVZHSD3VJGFGXV66HPJ4AYTXOT6QVKYZVESKGHRYVN2FAHQELO",
+          "wasmHash": "9c30dfc43c7c26673b811ea1acaf441f566622e76c5d80159c699ef79688a607",
+          "deployedAt": "2026-12-07T17:22:31.102Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "registry",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        },
+        {
+          "name": "beacon",
+          "deployed": true,
+          "contractId": "CCG4ZS34YWPGJGZSYRASSER6TWCTKGQ7SA5QO6CMFSRMYWABG4QB5GGU",
+          "wasmHash": "038dba2864db06d96af1fba17276ab59575e7a030f8bd678e0b213d7cea4ad64",
+          "deployedAt": "2026-12-07T17:22:41.885Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "beacon",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        },
+        {
+          "name": "vault",
+          "deployed": true,
+          "contractId": "CBCSMEOGPGXCLXXC5AOOCKLI67MHUHLPKT6COEMTH5VHTRVJYMSAB24G",
+          "wasmHash": "a11f22461fa242c903552aa79052a151e22eb8dba3314fcf7762fe3c0a9ad683",
+          "deployedAt": "2026-12-07T17:22:50.224Z",
+          "dependencies": [
+            "brl"
+          ],
+          "bindings": {
+            "contractName": "vault",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        },
+        {
+          "name": "credit",
+          "deployed": true,
+          "contractId": "CDQEB6ZFC3FSJFENDY3SXCDHMKNTF44EQXOCQR2UVOUSFO2PUJKFQSML",
+          "wasmHash": "b39e75b198e18085e689c916bb03b31b04f516e764a1b8ba45e4babddbb412a0",
+          "deployedAt": "2026-12-07T17:23:00.988Z",
+          "dependencies": [
+            "registry",
+            "vault"
+          ],
+          "bindings": {
+            "contractName": "credit",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        },
+        {
+          "name": "group",
+          "deployed": true,
+          "contractId": "CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW",
+          "wasmHash": "0df048a5657a1dd6459c23f08960b22a2cc2dfec52249a60beb312f46133529b",
+          "deployedAt": "2026-12-07T17:23:11.511Z",
+          "dependencies": [
+            "brl",
+            "vault",
+            "credit",
+            "beacon"
+          ],
+          "bindings": {
+            "contractName": "group",
+            "status": "unknown",
+            "outputDir": "",
+            "marker": null,
+            "reason": "frontend bindings are not configured",
+            "frontendUnconfigured": true
+          }
+        }
+      ]
+    }
+  ],
+  "zk": []
+}

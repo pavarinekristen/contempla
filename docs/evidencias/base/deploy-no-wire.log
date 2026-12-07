@@ -1,0 +1,24 @@
+$ npx ctg deploy --network testnet --source admin --no-wire   # 2026-12-07T17:22:08Z
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] brl
+ℹ   Contract ID: CDHS7M7PVFGC2OPMSK3YOJEU3C4YABDLL4IJCEXMZVV2HEU7TDZB3PUT
+ℹ [deployed] registry
+ℹ   Contract ID: CAXJHKJVZHSD3VJGFGXV66HPJ4AYTXOT6QVKYZVESKGHRYVN2FAHQELO
+ℹ [deployed] beacon
+ℹ   Contract ID: CCG4ZS34YWPGJGZSYRASSER6TWCTKGQ7SA5QO6CMFSRMYWABG4QB5GGU
+ℹ [deployed] vault
+ℹ   Contract ID: CBCSMEOGPGXCLXXC5AOOCKLI67MHUHLPKT6COEMTH5VHTRVJYMSAB24G
+ℹ [deployed] credit
+ℹ   Contract ID: CDQEB6ZFC3FSJFENDY3SXCDHMKNTF44EQXOCQR2UVOUSFO2PUJKFQSML
+ℹ [deployed] group
+ℹ   Contract ID: CABTCNRDIR5WNJAWFWSJJL2H4WZB2CRXRRHYL2OFZ2MOS2LKHTJLKKMW
+ℹ Artifacts updated: caatinga.artifacts.json
+
+ℹ Bindings skipped (no frontend configured).
+
+real	1m2.626s
+user	0m1.486s
+sys	0m0.788s
+exit=0

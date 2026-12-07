@@ -1,0 +1,14 @@
+# Rust e Node
+target/
+node_modules/
+**/test_snapshots/
+
+# Identidades e segredos nunca entram no repositório
+.stellar/
+.soroban/
+.env
+.env.*
+*.key
+
+# Registro de trabalho do agente
+.superpowers/

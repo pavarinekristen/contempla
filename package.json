@@ -1,0 +1,16 @@
+{
+  "name": "contempla",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "ctg build",
+    "test": "cargo test",
+    "doctor": "ctg doctor"
+  },
+  "devDependencies": {
+    "@caatinga/cli": "3.14.1",
+    "@caatinga/core": "3.14.1"
+  }
+}
