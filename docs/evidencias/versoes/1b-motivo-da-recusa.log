@@ -1,0 +1,6 @@
+# v1.1.0, motivo da recusa do passo 1: a mesma chamada, simulada com um código que ninguém aprovou   (2026-12-07T20:43:32Z)
+# o ctg upgrade mostra só uma dica genérica; a simulação mostra o erro do contrato (#1 = NotApproved)
+$ npx ctg read group.upgrade --network testnet --source admin -- --new_wasm_hash \53f104d4fe3e2683475f4e69d50c153cb918c7b9ed7bd8288fa44edcf68843a6
+Error(Contract, #1)
+$ npx ctg read group.is_approved --network testnet --source admin -- --hash \53f104d4fe3e2683475f4e69d50c153cb918c7b9ed7bd8288fa44edcf68843a6
+ℹ false

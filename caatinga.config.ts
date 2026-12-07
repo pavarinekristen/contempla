@@ -60,6 +60,7 @@ export default defineConfig({
     group: {
       path: "./contracts/group",
       wasm: wasm("group"),
+      buildFeatures: ["--features", "v2"],
       dependsOn: ["brl", "vault", "credit", "beacon"],
       deployArgs: {
         admin: "${source.address}",
@@ -92,7 +93,7 @@ export default defineConfig({
       ...reads,
       { contract: "brl", method: "symbol", expect: { matcher: "contains", value: "tBRL" } },
       { contract: "beacon", method: "version", expect: "1" },
-      { contract: "group", method: "version", expect: "1" },
+      { contract: "group", method: "version", expect: "2" },
     ],
   },
   networks: {

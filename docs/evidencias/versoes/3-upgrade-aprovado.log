@@ -1,0 +1,16 @@
+# v1.1.0, passo 3: a mesma atualização, agora aprovada   (2026-12-07T20:41:53Z)
+$ npx ctg upgrade group --network testnet --source admin --expected-hash b7549769cf62dc6483d99c439dfa88faeb42081bf58502ff72c9c530a9892fdb --generate
+ℹ Network: testnet (flag)
+✔ Upgrade complete
+ℹ Contract: group
+ℹ Contract ID: CDYTW4TR3YO435LU3R2FIVKKY6UCTSHJ2BJP6QLEGDP5TY7PCXJKBNRA
+ℹ WASM hash: b7549769cf62dc6483d99c439dfa88faeb42081bf58502ff72c9c530a9892fdb
+ℹ Artifacts updated: /home/<usuario>/contempla/caatinga.artifacts.json
+
+✔ Bindings generated
+ℹ   group → ./bindings/group
+exit=0
+$ npx ctg read group.version
+ℹ 2
+$ npx ctg read group.state
+ℹ {"assembly":2,"deadline":1796675879,"phase":"Finished"}
