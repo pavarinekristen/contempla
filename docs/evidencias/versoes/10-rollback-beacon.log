@@ -1,0 +1,10 @@
+# v1.2.1, passo 1: ctg rollback do sorteador para o endereço anterior, lido do histórico dos artefatos   (2026-12-07T20:46:26Z)
+$ OLD=$(jq -r '.networks.testnet.contracts.beacon.history | map(select(.reason == "upgrade")) | last | .contractId' caatinga.artifacts.json)
+$ npx ctg rollback beacon --to CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5 --network testnet
+ℹ Network: testnet (flag)
+✔ Artifact rollback complete
+ℹ Contract: beacon
+ℹ Active contract ID: CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5
+ℹ Updated: /home/<usuario>/contempla/caatinga.artifacts.json
+⚠ On-chain state unchanged — previous deployments may remain as orphaned contracts.
+exit=0

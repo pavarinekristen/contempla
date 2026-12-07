@@ -1,0 +1,66 @@
+# v1.2.1, passo 5: wire aceito, bindings do sorteador regenerados, smoke e status verdes   (2026-12-07T20:47:08Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+exit=0
+$ npx ctg generate beacon --network testnet
+ℹ Network: testnet (flag)
+✔ Client generated
+
+
+ℹ Contract: beacon
+ℹ Output: /home/<usuario>/contempla/bindings/beacon
+ℹ Import path: ./bindings/beacon
+
+ℹ Next: import bindings from the import path above, then run npm run dev
+exit=0
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (7 reads)
+exit=0
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CAEGK…OCMB   5b3a8b4f   ✓         fresh     —
+ℹ registry  CCVOK…ELYB   9c30dfc4   ✓         fresh     —
+ℹ beacon    CDMFA…CIP5   66bb8464   ✓         fresh     —
+ℹ vault     CATOK…V5YP   73732b3b   ✓         fresh     brl
+ℹ credit    CDJAG…2UVI   af2284fa   ✓         fresh     registry, vault
+ℹ group     CDYTW…BNRA   b7549769   ✓         fresh     brl, vault, credit, beacon
+exit=0
+$ npx ctg inspect beacon --network testnet
+ℹ Network: testnet (flag)
+ℹ Inspect: beacon
+ℹ Contract ID: CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5
+ℹ Artifact WASM hash: 66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f
+ℹ Deployed at: 2026-12-07T20:29:29.875Z
+ℹ History entries: 7
+ℹ On-chain: reachable — Contract interface reachable on network.
+ℹ Local WASM: matches artifact
+ℹ   Local hash: 66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f
+$ bash scripts/check-wasm.sh
+✓ brl  5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179  igual ao registrado e ao código on-chain (CAEGKRF3BKFKZBCZGTSFHMOEKRQTLXEXZMX2K63GVI2OZ6MCOTITOCMB)
+✓ registry  9c30dfc43c7c26673b811ea1acaf441f566622e76c5d80159c699ef79688a607  igual ao registrado e ao código on-chain (CCVOKW2G2CHNN2ISIX7QJUXDEQPE3TSZHFQUR7L2CZFKSCOSYHWBELYB)
+✓ beacon  66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f  igual ao registrado e ao código on-chain (CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5)
+✓ vault  73732b3b8c0c885c3dbcec17c5a1652777405362ab92078c5770eb4d086cfc76  igual ao registrado e ao código on-chain (CATOKAGW3XB4PK4H7NJQH4AVF56PYXOK34LKNPUMMXHOTN2JUWRWV5YP)
+✓ credit  af2284fab7953f91e5491b3f0e937618e2ad6b2c18ab8dc29035166690a139e6  igual ao registrado e ao código on-chain (CDJAGVCGESDSLQSWMQ5NVNJ4K66VQCJGKIBY6H7VEOS6WD5FQTDK2UVI)
+✓ group  b7549769cf62dc6483d99c439dfa88faeb42081bf58502ff72c9c530a9892fdb  igual ao registrado e ao código on-chain (CDYTW4TR3YO435LU3R2FIVKKY6UCTSHJ2BJP6QLEGDP5TY7PCXJKBNRA)
+exit=0
