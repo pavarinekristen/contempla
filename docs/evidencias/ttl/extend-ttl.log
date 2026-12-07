@@ -1,0 +1,9 @@
+$ bash scripts/extend-ttl.sh   # 2026-12-07T20:51:39Z
+brl: instância até o ledger 7130611, código 5b3a8b4fb0ac… até o ledger 7130612
+registry: instância até o ledger 8203943, código 9c30dfc43c7c… até o ledger 8201700
+beacon: instância até o ledger 7130615, código 66bb8464eb58… até o ledger 7130616
+vault: instância até o ledger 8203945, código 73732b3b8c0c… até o ledger 8202402
+credit: instância até o ledger 8203946, código af2284fab795… até o ledger 8202404
+group: instância até o ledger 8203947, código b7549769cf62… até o ledger 8204135
+ledger atual: 6130622 (cada ledger leva cerca de 5 s)
+exit=0

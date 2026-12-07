@@ -1,0 +1,82 @@
+$ bash scripts/clean-deploy.sh   # 2026-12-07T20:56:27Z
+
+== clone novo de /home/<usuario>/contempla (20:56:27Z)
+commit c0c678d: implantação do zero: carrega o diretório de identidades do clone
+
+== registro de artefatos vazio e sem bindings: este clone implanta um grafo próprio (20:56:27Z)
+
+== npm ci (20:56:27Z)
+added 40 packages in 1s
+
+== identidades novas, financiadas pelo friendbot (20:56:29Z)
+✅ Key saved with alias admin in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/admin.toml"
+✅ Account admin funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias ana in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/ana.toml"
+✅ Account ana funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias bruno in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/bruno.toml"
+✅ Account bruno funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias carla in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/carla.toml"
+✅ Account carla funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias davi in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/davi.toml"
+✅ Account davi funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias loja in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/loja.toml"
+✅ Account loja funded on "Test SDF Network ; September 2015"
+✅ Key saved with alias golpe in "/tmp/tmp.qBLfPVglAR/identidades/stellar/identity/golpe.toml"
+✅ Account golpe funded on "Test SDF Network ; September 2015"
+admin (endereço novo)
+ana (endereço novo)
+bruno (endereço novo)
+carla (endereço novo)
+davi (endereço novo)
+loja (endereço novo)
+golpe (endereço novo)
+
+== build (os seis contratos e as duas versões do group e do beacon) e testes (20:57:04Z)
+testes: 51 falhas: 0
+
+== ctg deploy do grafo inteiro (com o wire e os bindings) (20:59:12Z)
+ℹ [deployed] brl
+ℹ   Contract ID: CBK7QF2K6BQKKYO7KFB4DZNRMWMB3PIOK5ZQNRNQ4JNUSEYKRHO6LRA3
+ℹ [deployed] registry
+ℹ   Contract ID: CD4I76GWBNKN7SLZZZKFHNEMTAOLQJ26U6ZOBQSTG2GSOK46JU4AN7MX
+ℹ [deployed] beacon
+ℹ   Contract ID: CCWX34CXXVRIZBCWZBIRXRTPXDRD5DY6PSMQYGGP5SBW2E2PTIWRGR3R
+ℹ [deployed] vault
+ℹ   Contract ID: CCTORGGGGLENT6ROZOTVM4Z2LJAUHWWCDOBVP5VRRKOA7OMCGGVZPCG5
+ℹ [deployed] credit
+ℹ   Contract ID: CCUXLCVWVCPH6IVUP6VYNPINZ7RBPM5JXXMIYBMV7J4FE75CVS57JCR4
+ℹ [deployed] group
+ℹ   Contract ID: CBQVLDIWACERPBCZ6UHYV6NP2Y3BEPRFG7HCFZG7VCGQIEJAIYTGVEVW
+✔ Wire complete
+✔ Bindings generated
+
+== ctg wire de novo: nada muda, nada falha (21:00:12Z)
+✔ Wire complete
+
+== ctg smoke (21:00:37Z)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (7 reads)
+
+== ctg status --strict (21:00:40Z)
+✔ Project: contempla
+ℹ brl       CBK7Q…LRA3   5b3a8b4f   ✓         fresh     —
+ℹ registry  CD4I7…N7MX   9c30dfc4   ✓         fresh     —
+ℹ beacon    CCWX3…GR3R   66bb8464   ✓         fresh     —
+ℹ vault     CCTOR…PCG5   73732b3b   ✓         fresh     brl
+ℹ credit    CCUXL…JCR4   af2284fa   ✓         fresh     registry, vault
+ℹ group     CBQVL…VEVW   b7549769   ✓         fresh     brl, vault, credit, beacon
+
+== WASM implantado igual ao compilado neste clone (21:00:41Z)
+✓ brl  5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179  igual ao registrado e ao código on-chain (CBK7QF2K6BQKKYO7KFB4DZNRMWMB3PIOK5ZQNRNQ4JNUSEYKRHO6LRA3)
+✓ registry  9c30dfc43c7c26673b811ea1acaf441f566622e76c5d80159c699ef79688a607  igual ao registrado e ao código on-chain (CD4I76GWBNKN7SLZZZKFHNEMTAOLQJ26U6ZOBQSTG2GSOK46JU4AN7MX)
+✓ beacon  66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f  igual ao registrado e ao código on-chain (CCWX34CXXVRIZBCWZBIRXRTPXDRD5DY6PSMQYGGP5SBW2E2PTIWRGR3R)
+✓ vault  73732b3b8c0c885c3dbcec17c5a1652777405362ab92078c5770eb4d086cfc76  igual ao registrado e ao código on-chain (CCTORGGGGLENT6ROZOTVM4Z2LJAUHWWCDOBVP5VRRKOA7OMCGGVZPCG5)
+✓ credit  af2284fab7953f91e5491b3f0e937618e2ad6b2c18ab8dc29035166690a139e6  igual ao registrado e ao código on-chain (CCUXLCVWVCPH6IVUP6VYNPINZ7RBPM5JXXMIYBMV7J4FE75CVS57JCR4)
+✓ group  b7549769cf62dc6483d99c439dfa88faeb42081bf58502ff72c9c530a9892fdb  igual ao registrado e ao código on-chain (CBQVLDIWACERPBCZ6UHYV6NP2Y3BEPRFG7HCFZG7VCGQIEJAIYTGVEVW)
+exit=0
