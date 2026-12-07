@@ -1,0 +1,10 @@
+$ npx ctg deploy beacon --upgrade --network testnet --source admin   # 2026-12-07T17:30:39Z
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] beacon
+ℹ   Contract ID: CB2EJ26PR33FYCEYOV4NUUYWVHSCFHQPJ23YVSLVSWQPX7OYXMOL7VJO
+ℹ Artifacts updated: caatinga.artifacts.json
+
+ℹ Bindings skipped (no frontend configured).
+exit=0

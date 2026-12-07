@@ -40,19 +40,38 @@
           }
         },
         "beacon": {
-          "contractId": "CCG4ZS34YWPGJGZSYRASSER6TWCTKGQ7SA5QO6CMFSRMYWABG4QB5GGU",
-          "wasmHash": "038dba2864db06d96af1fba17276ab59575e7a030f8bd678e0b213d7cea4ad64",
-          "deployedAt": "2026-12-07T17:22:41.885Z",
+          "contractId": "CB2EJ26PR33FYCEYOV4NUUYWVHSCFHQPJ23YVSLVSWQPX7OYXMOL7VJO",
+          "wasmHash": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f",
+          "deployedAt": "2026-12-07T17:30:51.223Z",
           "sourcePath": "./contracts/beacon",
           "wasmPath": "./target/wasm32v1-none/release/beacon.wasm",
           "dependencies": [],
           "resolvedDeployArgs": {},
+          "history": [
+            {
+              "contractId": "CCG4ZS34YWPGJGZSYRASSER6TWCTKGQ7SA5QO6CMFSRMYWABG4QB5GGU",
+              "wasmHash": "038dba2864db06d96af1fba17276ab59575e7a030f8bd678e0b213d7cea4ad64",
+              "deployedAt": "2026-12-07T17:22:41.885Z",
+              "supersededAt": "2026-12-07T17:30:51.223Z",
+              "reason": "upgrade",
+              "upgradeType": "new-contract",
+              "metadata": {
+                "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                "caatingaVersion": "3.14.1",
+                "network": "testnet",
+                "timestamp": "2026-12-07T17:22:41.882Z",
+                "checksum": "038dba2864db06d96af1fba17276ab59575e7a030f8bd678e0b213d7cea4ad64"
+              }
+            }
+          ],
+          "upgradeStrategy": "redeploy",
           "metadata": {
+            "gitCommit": "2e179bb24b6bc8b115d0045c86d7726f17e01f34",
             "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
             "caatingaVersion": "3.14.1",
             "network": "testnet",
-            "timestamp": "2026-12-07T17:22:41.882Z",
-            "checksum": "038dba2864db06d96af1fba17276ab59575e7a030f8bd678e0b213d7cea4ad64"
+            "timestamp": "2026-12-07T17:30:51.219Z",
+            "checksum": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f"
           }
         },
         "vault": {

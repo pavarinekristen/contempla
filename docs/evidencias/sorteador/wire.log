@@ -1,0 +1,12 @@
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+exit=0

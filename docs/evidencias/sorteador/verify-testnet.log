@@ -1,0 +1,9 @@
+$ npx ctg read beacon.verify --network testnet --source admin --no-resolve-aliases -- --round 34620436 --point <ponto descomprimido>   # randomness publicado: 2aa5683bbaf3787f57e93b35b946aace34b459328f578077ecc519c6c0820bfa
+ℹ Network: testnet (flag)
+✔ Read complete
+
+ℹ Contract: beacon
+ℹ Method: verify
+
+ℹ "2aa5683bbaf3787f57e93b35b946aace34b459328f578077ecc519c6c0820bfa"
+exit=0
