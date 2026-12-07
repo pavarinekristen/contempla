@@ -17,6 +17,9 @@ step "clone novo de $SRC"
 git clone -q "$SRC" "$WORK/contempla"
 cd "$WORK/contempla"
 git log --format="commit %h: %s" -1
+# Identidades num diretório novo, só deste clone (CONTEMPLA_CONFIG_HOME, acima).
+# shellcheck source=scripts/env.sh
+source scripts/env.sh
 
 step "registro de artefatos vazio e sem bindings: este clone implanta um grafo próprio"
 printf '{\n  "project": "contempla",\n  "networks": { "testnet": { "contracts": {}, "dependencyGraph": {} } },\n  "version": 2\n}\n' > caatinga.artifacts.json
