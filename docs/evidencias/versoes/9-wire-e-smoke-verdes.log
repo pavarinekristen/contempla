@@ -1,0 +1,37 @@
+# v1.2.0, passo 5: o mesmo ctg wire, agora aceito   (2026-12-07T20:45:07Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+exit=0
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (7 reads)
+exit=0
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CAEGK…OCMB   5b3a8b4f   ✓         fresh     —
+ℹ registry  CCVOK…ELYB   9c30dfc4   ✓         fresh     —
+ℹ beacon    CCSYL…USEE   f313b3ad   ✓         fresh     —
+ℹ vault     CATOK…V5YP   73732b3b   ✓         fresh     brl
+ℹ credit    CDJAG…2UVI   af2284fa   ✓         fresh     registry, vault
+ℹ group     CDYTW…BNRA   b7549769   ✓         fresh     brl, vault, credit, beacon
+exit=0

@@ -206,9 +206,9 @@
           }
         },
         "beacon": {
-          "contractId": "CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5",
-          "wasmHash": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f",
-          "deployedAt": "2026-12-07T20:29:29.875Z",
+          "contractId": "CCSYLEUOQH63ZMTSZ4A3O7EEZFKPMIP7R625J3RD45YRBIBVTTYFUSEE",
+          "wasmHash": "f313b3ad5199cfc306203f1b5fe211a5dbb66f6cbfc6d214bf515e572c6866ce",
+          "deployedAt": "2026-12-07T20:44:32.182Z",
           "sourcePath": "./contracts/beacon",
           "wasmPath": "./target/wasm32v1-none/release/beacon.wasm",
           "dependencies": [],
@@ -308,16 +308,32 @@
                 "timestamp": "2026-12-07T18:47:00.120Z",
                 "checksum": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f"
               }
+            },
+            {
+              "contractId": "CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5",
+              "wasmHash": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f",
+              "deployedAt": "2026-12-07T20:29:29.875Z",
+              "supersededAt": "2026-12-07T20:44:32.182Z",
+              "reason": "upgrade",
+              "upgradeType": "new-contract",
+              "metadata": {
+                "gitCommit": "c6b29ddaf1852c5f73247a5eb2db236ec6803504",
+                "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                "caatingaVersion": "3.14.1",
+                "network": "testnet",
+                "timestamp": "2026-12-07T20:29:29.872Z",
+                "checksum": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f"
+              }
             }
           ],
           "upgradeStrategy": "redeploy",
           "metadata": {
-            "gitCommit": "c6b29ddaf1852c5f73247a5eb2db236ec6803504",
+            "gitCommit": "47d8f84a7ebec5cd3883e0a80cc47d199e9d8aad",
             "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
             "caatingaVersion": "3.14.1",
             "network": "testnet",
-            "timestamp": "2026-12-07T20:29:29.872Z",
-            "checksum": "66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f"
+            "timestamp": "2026-12-07T20:44:32.178Z",
+            "checksum": "f313b3ad5199cfc306203f1b5fe211a5dbb66f6cbfc6d214bf515e572c6866ce"
           }
         },
         "vault": {
