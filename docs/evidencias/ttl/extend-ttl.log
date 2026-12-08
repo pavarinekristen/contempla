@@ -1,0 +1,10 @@
+# TTL do grafo v3: instância e código de cada contrato registrado   (2026-12-08T05:43:16Z)
+$ bash scripts/extend-ttl.sh
+brl: instância até o ledger 7136990, código 5b3a8b4fb0ac… até o ledger 7136991
+registry: instância até o ledger 8210354, código a7c9dddc8366… até o ledger 8210354
+beacon: instância até o ledger 8210437, código c40e44f3ad65… até o ledger 8210437
+vault: instância até o ledger 8210358, código cefe7b776a95… até o ledger 8210358
+credit: instância até o ledger 8210360, código b638ca887c79… até o ledger 8210360
+group: instância até o ledger 8210362, código 89fa026a4940… até o ledger 8210562
+ledger atual: 6137001 (cada ledger leva cerca de 5 s)
+exit=0
