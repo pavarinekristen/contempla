@@ -1,0 +1,27 @@
+# v2.1.0, passo 2: três dos quatro membros aprovam o código do group v2, mas na finalidade errada (sorteador)   (2026-12-08T01:43:13Z)
+# é o ataque da revisão: votos dados a um código como sorteador usados para trocar o código do grupo
+$ bash scripts/approve-code.sh sorteador 5fbd678b8c1b2f4d35621210b3acc40fc014d35ef79a4485dc616ec4b54b23c6 ana bruno carla
+✓ ana aprovou 5fbd678b8c1b… para a finalidade ana (2)
+✓ bruno aprovou 5fbd678b8c1b… para a finalidade ana (2)
+✓ carla aprovou 5fbd678b8c1b… para a finalidade ana (2)
+votos para ana: 3, aprovado: true
+$ npx ctg read group.is_approved -- --purpose 1 --hash 5fbd678b8c1b2f4d35621210b3acc40fc014d35ef79a4485dc616ec4b54b23c6   # para atualizar o grupo
+false
+$ npx ctg upgrade group --network testnet --source admin --expected-hash 5fbd678b8c1b2f4d35621210b3acc40fc014d35ef79a4485dc616ec4b54b23c6
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Command failed: stellar contract invoke --id CC35V2E42XERMWQIGAIPJGIU3CQQ2OT3QY53M7DS47BACD4QVKWNX4XT --source-account admin --network testnet -- upgrade --new_wasm_hash 5fbd678b8c1b2f4d35621210b3acc40fc014d35ef79a4485dc616ec4b54b23c6
+
+  Code: CAATINGA_INVOKE_FAILED
+
+  Hint: Ensure "group" exposes upgrade(new_wasm_hash) with admin auth, or use ctg deploy --upgrade for redeploy.
+──────────────────────────────────────────────────
+
+exit=1
+$ npx ctg read group.upgrade --network testnet --source admin -- --new_wasm_hash \5fbd678b8c1b2f4d35621210b3acc40fc014d35ef79a4485dc616ec4b54b23c6
+Error(Contract, #1)
+$ npx ctg read group.version
+1
