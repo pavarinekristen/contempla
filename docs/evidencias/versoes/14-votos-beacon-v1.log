@@ -1,0 +1,7 @@
+# v2.2.1, passo 14: três membros aprovam o código do sorteador v1, como sorteador   (2026-12-08T01:46:51Z)
+$ bash scripts/approve-code.sh sorteador 66bb8464eb58dc3f1139395f2c5b12f9e06362e468a1375d43ff8c60cfdc252f ana bruno carla
+✓ ana aprovou 66bb8464eb58… para a finalidade sorteador (2)
+✓ bruno aprovou 66bb8464eb58… para a finalidade sorteador (2)
+✓ carla aprovou 66bb8464eb58… para a finalidade sorteador (2)
+votos para sorteador: 3, aprovado: true
+exit=0

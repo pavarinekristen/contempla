@@ -51,7 +51,7 @@ export default defineConfig({
   contracts: {
     brl: { path: "./contracts/brl", wasm: wasm("brl"), deployArgs: { admin: "${source.address}" } },
     registry: { path: "./contracts/registry", wasm: wasm("registry"), deployArgs: { admin: "${source.address}" } },
-    beacon: { path: "./contracts/beacon", wasm: wasm("beacon"), buildFeatures: ["--features", "v2"] },
+    beacon: { path: "./contracts/beacon", wasm: wasm("beacon") },
     vault: {
       path: "./contracts/vault",
       wasm: wasm("vault"),
@@ -103,7 +103,7 @@ export default defineConfig({
     reads: [
       ...reads,
       { contract: "brl", method: "symbol", expect: { matcher: "contains", value: "tBRL" } },
-      { contract: "beacon", method: "version", expect: "2" },
+      { contract: "beacon", method: "version", expect: "1" },
       { contract: "group", method: "version", expect: "2" },
     ],
   },
