@@ -6,7 +6,7 @@
 export interface PaidEvent {
   name: "Paid";
   data: {
-    assembly: number;
+    installment: number;
     member: string;
     common?: bigint;
   };
@@ -25,7 +25,14 @@ export interface PaidEvent {
    * Fechada: espera a rodada do drand (número da rodada, sorteador gravado no fechamento).
    */
   { tag: "Drawing"; values: readonly [bigint, string] } |
-  { tag: "Finished"; values: void };
+  /**
+   * Todas as assembleias realizadas; falta o acerto final.
+   */
+  { tag: "Finished"; values: void } |
+  /**
+   * Sobra dividida entre quem pagou tudo.
+   */
+  { tag: "Settled"; values: void };
 
 /**
  * Struct: State
@@ -36,10 +43,23 @@ export interface State {
    */
   assembly: number;
   /**
+   * Quando a assembleia em sorteio foi fechada (ou a rodada refixada).
+   */
+  closed_at: bigint;
+  /**
    * A partir de quando a assembleia pode ser fechada.
    */
   deadline: bigint;
   phase: Phase;
+}
+
+/**
+ * A carta de crédito, como o contrato `credit` a guarda.
+ */
+export interface Letter {
+  frozen: boolean;
+  spent: bigint;
+  value: bigint;
 }
 
 /**
@@ -66,13 +86,34 @@ export interface JoinedEvent {
 }
 
 /**
+ * Event: Invited
+ */
+export interface InvitedEvent {
+  name: "Invited";
+  data: {
+    member: string;
+  };
+}
+
+/**
+ * Event: Removed
+ */
+export interface RemovedEvent {
+  name: "Removed";
+  data: {
+    member: string;
+  };
+}
+
+/**
  * Event: CodeVote
  */
 export interface CodeVoteEvent {
   name: "CodeVote";
   data: {
+    purpose: number;
     hash: Uint8Array;
-    member: string;
+    member?: string;
     approve?: boolean;
   };
 }
@@ -125,7 +166,7 @@ export interface DefaultedEvent {
  */
 export const GroupError = {
   /**
-   * Código (hash do WASM) sem a aprovação da maioria dos membros ativos.
+   * Código (hash do WASM) sem a aprovação da maioria dos membros ativos para essa finalidade.
    */
   1 : { message: "NotApproved" },
   2 : { message: "NotStarted" },
@@ -138,9 +179,12 @@ export const GroupError = {
    */
   7 : { message: "NotFull" },
   /**
-   * A operação não vale nesta fase da assembleia.
+   * A operação não vale nesta fase do grupo.
    */
   8 : { message: "WrongPhase" },
+  /**
+   * Todas as parcelas até a assembleia em andamento já estão pagas.
+   */
   9 : { message: "AlreadyPaid" },
   /**
    * Falta pagar a parcela desta assembleia (ou de uma anterior).
@@ -151,9 +195,12 @@ export const GroupError = {
    * O lance passa do saldo devedor.
    */
   12 : { message: "BidTooHigh" },
+  /**
+   * Já há lance deste membro nesta assembleia (e ele só pode ser retirado depois dela).
+   */
   13 : { message: "BidExists" },
   /**
-   * A assembleia ainda não chegou ao prazo.
+   * Ainda não chegou a hora (prazo da assembleia ou da nova tentativa de sorteio).
    */
   14 : { message: "TooEarly" },
   15 : { message: "Defaulted" },
@@ -161,7 +208,36 @@ export const GroupError = {
   17 : { message: "AlreadyVoted" },
   18 : { message: "NotVoted" },
   19 : { message: "NoBeacon" },
-  20 : { message: "InvalidAmount" }
+  20 : { message: "InvalidAmount" },
+  /**
+   * Só entra no grupo quem o admin convidou.
+   */
+  21 : { message: "NotInvited" },
+  /**
+   * Finalidade de voto desconhecida (use 1 para atualizar o grupo, 2 para o sorteador).
+   */
+  22 : { message: "UnknownPurpose" },
+  /**
+   * Ninguém com todas as parcelas pagas para receber a sobra.
+   */
+  23 : { message: "NothingToSettle" },
+  /**
+   * O cofre não tem o mesmo valor de carta ou a mesma moeda do grupo.
+   */
+  24 : { message: "Misconfigured" },
+  /**
+   * Nenhum lance de assembleia passada para retirar.
+   */
+  25 : { message: "NoBidToWithdraw" },
+  /**
+   * A parte da sobra deste membro já foi paga.
+   */
+  26 : { message: "AlreadyClaimed" },
+  /**
+   * Parâmetros do grupo fora dos limites (valores positivos, taxas até 100%, até
+   * MAX_MEMBERS cotas e até MAX_SLOTS contemplações por assembleia).
+   */
+  27 : { message: "InvalidParams" }
 }
 
 export interface GroupError {
@@ -185,6 +261,29 @@ export interface MemberInfo {
 }
 
 /**
+ * Event: DrawRetried
+ */
+export interface DrawRetriedEvent {
+  name: "DrawRetried";
+  data: {
+    assembly: number;
+    round?: bigint;
+    beacon?: string;
+  };
+}
+
+/**
+ * O membro pagou o que devia e saiu da inadimplência.
+ */
+export interface RegularizedEvent {
+  name: "Regularized";
+  data: {
+    member: string;
+    letter_unfrozen?: boolean;
+  };
+}
+
+/**
  * Event: AssemblyHeld
  */
 export interface AssemblyHeldEvent {
@@ -192,6 +291,17 @@ export interface AssemblyHeldEvent {
   data: {
     assembly: number;
     randomness?: Uint8Array;
+  };
+}
+
+/**
+ * Um lance que não venceu voltou a quem o deu.
+ */
+export interface BidWithdrawnEvent {
+  name: "BidWithdrawn";
+  data: {
+    member: string;
+    amount?: bigint;
   };
 }
 
@@ -207,6 +317,28 @@ export interface ContemplatedEvent {
      * `sorteio` ou `lance`.
      */
     by?: string;
+  };
+}
+
+/**
+ * Event: GroupSettled
+ */
+export interface GroupSettledEvent {
+  name: "GroupSettled";
+  data: {
+    share?: bigint;
+    members?: number;
+  };
+}
+
+/**
+ * Event: ShareClaimed
+ */
+export interface ShareClaimedEvent {
+  name: "ShareClaimed";
+  data: {
+    member: string;
+    share?: bigint;
   };
 }
 
@@ -243,5 +375,5 @@ export interface AssemblySummaryEvent {
     contemplated?: number;
   };
 }
-    export type ContractEvent = PaidEvent | JoinedEvent | CodeVoteEvent | UpgradedEvent | BeaconSetEvent | BidPlacedEvent | DefaultedEvent | AssemblyHeldEvent | ContemplatedEvent | AssemblyClosedEvent | NotEnoughFundsEvent | AssemblySummaryEvent;
+    export type ContractEvent = PaidEvent | JoinedEvent | InvitedEvent | RemovedEvent | CodeVoteEvent | UpgradedEvent | BeaconSetEvent | BidPlacedEvent | DefaultedEvent | DrawRetriedEvent | RegularizedEvent | AssemblyHeldEvent | BidWithdrawnEvent | ContemplatedEvent | GroupSettledEvent | ShareClaimedEvent | AssemblyClosedEvent | NotEnoughFundsEvent | AssemblySummaryEvent;
     

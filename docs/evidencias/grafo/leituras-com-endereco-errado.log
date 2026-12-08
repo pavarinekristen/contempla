@@ -1,0 +1,15 @@
+# As leituras do smoke ficam vermelhas com uma dependência dessincronizada: cada uma, com o endereço de outro contrato no lugar, dá false   (2026-12-08T01:31:45Z)
+# (endereços com uma barra invertida na frente: issue #356 do Caatinga)
+$ npx ctg read group.is_wired -- --token \$BRL --vault \$VAULT --credit \$CREDIT          # ligações certas
+true
+$ npx ctg read group.is_wired -- --token \$BRL --vault \$REGISTRY --credit \$CREDIT       # como se o cofre tivesse sido reimplantado
+false
+$ npx ctg read group.is_wired -- --token \$REGISTRY --vault \$VAULT --credit \$CREDIT     # outra moeda
+false
+$ npx ctg read credit.is_linked -- --vault \$VAULT --registry \$REGISTRY                    # ligações certas
+true
+$ npx ctg read credit.is_linked -- --vault \$VAULT --registry \$BRL                         # como se o cadastro tivesse sido reimplantado
+false
+$ npx ctg read vault.is_wired -- --group \$CREDIT --credit \$CREDIT                         # grupo errado
+false
+(BRL=CBTP2TAPOV4X6BYRUCAQSPTZCLRYINFF3DFZSST2UT2ZIXZYHC45AGEC REGISTRY=CBO4CDSSVD6ASKXUFSIO5ZHUFMZWXG3JOI6N5HYCSFCQRLEMKHBVIYLF VAULT=CAU6D37HPG6YQMHVQQOCNYUC7W23UMKFVPKTKEMQDMMYMFA57IDB77SR CREDIT=CC37ML4JRXEVKOBEVVZ267RYIHWO7NHAUWIN44KVN7AHVCPHZJJY7Y36 GROUP=CC35V2E42XERMWQIGAIPJGIU3CQQ2OT3QY53M7DS47BACD4QVKWNX4XT)

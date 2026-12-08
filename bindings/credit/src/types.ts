@@ -58,10 +58,6 @@ export const CreditError = {
    * Mais do que resta na carta.
    */
   7 : { message: "OverLimit" },
-  /**
-   * Carta já usada (em parte ou no todo) não pode mais ser congelada.
-   */
-  8 : { message: "LetterInUse" },
   9 : { message: "InvalidAmount" }
 }
 

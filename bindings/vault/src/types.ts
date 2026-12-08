@@ -12,6 +12,28 @@ export interface Buckets {
 }
 
 /**
+ * Event: Settled
+ */
+export interface SettledEvent {
+  name: "Settled";
+  data: {
+    member: string;
+    amount?: bigint;
+  };
+}
+
+/**
+ * Event: Released
+ */
+export interface ReleasedEvent {
+  name: "Released";
+  data: {
+    holder: string;
+    amount?: bigint;
+  };
+}
+
+/**
  * Event: Reserved
  */
 export interface ReservedEvent {
@@ -48,7 +70,7 @@ export const VaultError = {
    */
   2 : { message: "NotWired" },
   /**
-   * A reserva tem de ser exatamente o valor da carta.
+   * A reserva tem de ser maior que zero e no máximo o valor da carta.
    */
   3 : { message: "WrongValue" },
   /**
@@ -83,5 +105,5 @@ export interface PaidSellerEvent {
     amount?: bigint;
   };
 }
-    export type ContractEvent = ReservedEvent | DepositedEvent | PaidSellerEvent;
+    export type ContractEvent = SettledEvent | ReleasedEvent | ReservedEvent | DepositedEvent | PaidSellerEvent;
     

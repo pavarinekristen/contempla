@@ -1,0 +1,105 @@
+Contempla na testnet: 2026-12-08T01:32:08Z, bash 3.2.57(2)-release
+  brl       CBTP2…AGEC   5b3a8b4f   ✓         fresh     —
+  registry  CBO4C…IYLF   9c30dfc4   ✓         fresh     —
+  beacon    CC2FZ…45WS   66bb8464   ✓         fresh     —
+  vault     CAU6D…77SR   2352f71c   ✓         fresh     brl
+  credit    CC37M…7Y36   c36eb0eb   ✓         fresh     registry, vault
+  group     CC35V…X4XT   c00def90   ✓         fresh     brl, vault, credit, beacon
+  loja credenciada (identidade loja): GAHCXIH7EFF635NYLPVLMILXA4EUV4YJHJL7OMRYHCKVNLSFBXLT6RV7
+
+== O admin convida os quatro; eles recebem tBRL de teste (só o admin emite) e entram
+  ✓ admin: group.invite  https://stellar.expert/explorer/testnet/tx/b1c886909502adf1827e5d6f0ba0e14ad3f67b654d478e439b2616bf8926f258
+  ✓ admin: group.invite  https://stellar.expert/explorer/testnet/tx/10233fb77dbd0ec4e5431cafb1d87e8384a25c99fe4a68f43add9ec6ae6a2a95
+  ✓ admin: group.invite  https://stellar.expert/explorer/testnet/tx/14b59f55e1b7e4141cabe46ea38420a777c22fdd0cd413eb3c0e73c43ead868c
+  ✓ admin: group.invite  https://stellar.expert/explorer/testnet/tx/565d53e70294dca73f5990d28bf4aedcb59ba83364014053067c645c9d459f9f
+  ✓ admin: brl.mint  https://stellar.expert/explorer/testnet/tx/04de059bd9fe0c13767045140b7f0ea7494a3824c48dfacbcde34b5c040db4ab
+  ✓ admin: brl.mint  https://stellar.expert/explorer/testnet/tx/e6d6c3c508a494abad15ca0b6fe49f3d89de85dba5d8f11c57a0d08d70056dbe
+  ✓ admin: brl.mint  https://stellar.expert/explorer/testnet/tx/142efc1736d1f7bc27ed0e078e20eace88c3a08319bacda4eef3bf9922d28b57
+  ✓ admin: brl.mint  https://stellar.expert/explorer/testnet/tx/5438e21e6ffe4d77fad2f450db94de705675d01c28b3a7d95657776976ed9f4c
+  ✓ ana: group.join  https://stellar.expert/explorer/testnet/tx/4265b1a0bdf45d1b7457ce90292452ad1dfe322566222258a1ebcb04c0b15b55
+  ✓ bruno: group.join  https://stellar.expert/explorer/testnet/tx/10e104b61d325062531213059b16d7242a957569ea2b56a3fef4b5469b76a50f
+  ✓ carla: group.join  https://stellar.expert/explorer/testnet/tx/eb5576fda7ed1b105b32afdef91d003c3f6b4748253964b893ebbf46508c7c10
+  ✓ davi: group.join  https://stellar.expert/explorer/testnet/tx/a76d094e9bb2fc895855e38426a02455ac5a5ae2398d09167e4480e7e4b663cd
+  ✓ recusado, golpe: group.join: Error(Contract, #21)
+    (#21: só entra quem foi convidado)
+  ✓ admin: group.start  https://stellar.expert/explorer/testnet/tx/e0e5e6c26726db13fe5bcce6a2fc0243aec45dec09da34090812702ba286e281
+
+== Parcelas da assembleia 1 (uma assinatura do membro cobre group, vault e brl)
+  ✓ ana: group.pay  https://stellar.expert/explorer/testnet/tx/733a2c16aa0851fb0048a5bb88939fe7105351f01dbb02ab15092e34c0224e35
+  ✓ bruno: group.pay  https://stellar.expert/explorer/testnet/tx/e5131fe4a88416885972eaaa5e530db55774edf9b0f92135ac9b0c2d4d331f22
+  ✓ carla: group.pay  https://stellar.expert/explorer/testnet/tx/71407bf666e178d1f2b7b4c0cbdf5570b6282dcd2829c6f7238a064d0e2e9734
+  ✓ davi: group.pay  https://stellar.expert/explorer/testnet/tx/31836489940f986b4f82ee9f5fa2e92685547e2bec44623b030fd965b9defc31
+== Lances (antecipação de parcelas): Bruno 300 tBRL, Carla 200 tBRL
+  ✓ bruno: group.bid  https://stellar.expert/explorer/testnet/tx/96cdb4de08232638a6e6b82e72252ee0be810c82d75fd574287c85ee8bef8674
+  ✓ carla: group.bid  https://stellar.expert/explorer/testnet/tx/a330d8ed4b7e759d1f19f2ebcdf488488a3db3b6b3713fef4ded05301f55c6e6
+  cofre: {"bids":"5000000000","common":"20000000000","fee":"2000000000","reserve_fund":"400000000","reserved":"0"}
+
+== Assembleia 1
+  … esperando 137 s (prazo da assembleia)
+  ✓ loja: group.close_assembly  https://stellar.expert/explorer/testnet/tx/5ef5b2a7a563ee3b76879b83fa36c269b1f83f1111457ae30db5159a8c2a9dd2
+    (qualquer um fecha; aqui, a loja) rodada do drand fixada: 34630156, que ainda não saiu
+  … esperando 29 s (a rodada 34630156 do drand sair)
+  drand publicou a rodada 34630156 com randomness 4162c13b77324dd9ceea3e7ac137fae44e6d2e5f56cdab37c96e4e8ecd078098
+  ✓ loja: group.assemble  https://stellar.expert/explorer/testnet/tx/e4080047e8c09232ad2851491b09d475fd55ee44e63700e6934db9e7ba807392
+    ana: ainda não
+    bruno: contemplado na assembleia 1 (lance, antecipou 300 tBRL) | carta {"frozen":false,"spent":"0","value":"10000000000"}
+    carla: contemplado na assembleia 1 (sorteio) | carta {"frozen":false,"spent":"0","value":"10000000000"}
+    davi: ainda não
+  cofre: {"bids":"2000000000","common":"23000000000","fee":"2000000000","reserve_fund":"400000000","reserved":"20000000000"}
+
+== Lance que não venceu fica no cofre até quem o deu retirar
+  ✓ carla: group.withdraw_bid  https://stellar.expert/explorer/testnet/tx/a4aac65c86fb2c0956287dbab9c32e811bee4fd5c92ea6f7a704f5e79bc3fffe
+    carla retirou o lance de 200 tBRL
+
+== Compra com a carta: na loja credenciada paga; fora do cadastro, recusada
+  ✓ recusado, bruno: credit.redeem: Error(Contract, #6)
+  ✓ bruno: credit.redeem  https://stellar.expert/explorer/testnet/tx/4dda870a18a1f3cc9f4ba6993572087563dd899cb15b1769f12710974134ff9f
+  loja recebeu: "10000000000"
+
+== Parcelas da assembleia 2 (quem venceu por lance já antecipou a parte do fundo comum)
+  ✓ ana: group.pay  https://stellar.expert/explorer/testnet/tx/7b19aaaf370f8eb0bbea0c0c3bb1f05128915525f23036f59d9df59d19e0cd23
+  ✓ bruno: group.pay  https://stellar.expert/explorer/testnet/tx/8b94dedc5be1aaebf7f4294985068379fd139d1c2ab8afba177f46360832fff0
+  ✓ carla: group.pay  https://stellar.expert/explorer/testnet/tx/dff54bc00766e9b04cc500699640af280018c470d1cd66e3ee41bd9238a94e26
+  ✓ davi: group.pay  https://stellar.expert/explorer/testnet/tx/775a6020ecebf1020a0708723cca36906befc08de3d2f10771d7ce319e6c845b
+
+== Assembleia 2
+  … esperando 113 s (prazo da assembleia)
+  ✓ loja: group.close_assembly  https://stellar.expert/explorer/testnet/tx/157e674fc99dfd50411af156135fd5bf3189f97da5022b6b6fb09f96f2cdd002
+    (qualquer um fecha; aqui, a loja) rodada do drand fixada: 34630233, que ainda não saiu
+  … esperando 29 s (a rodada 34630233 do drand sair)
+  drand publicou a rodada 34630233 com randomness a9ef6cc55d6036630219ce19e83fef3ce0c95cc1ab27c76bbe5ec388a4d2319f
+  ✓ loja: group.assemble  https://stellar.expert/explorer/testnet/tx/1bbb2a55f6ccaef090940522357af3b85705dea0489d48a98936fca60ed3501f
+    ana: contemplado na assembleia 2 (sorteio) | carta {"frozen":false,"spent":"0","value":"10000000000"}
+    bruno: contemplado na assembleia 1 (lance, antecipou 300 tBRL) | carta {"frozen":false,"spent":"10000000000","value":"10000000000"}
+    carla: contemplado na assembleia 1 (sorteio) | carta {"frozen":false,"spent":"0","value":"10000000000"}
+    davi: contemplado na assembleia 2 (sorteio) | carta {"frozen":false,"spent":"0","value":"10000000000"}
+  cofre: {"bids":"0","common":"30000000000","fee":"4000000000","reserve_fund":"800000000","reserved":"30000000000"}
+
+== Fim do grupo: {"assembly":2,"closed_at":1796694034,"deadline":1796694024,"phase":"Finished"}
+  ✓ ana: credit.redeem  https://stellar.expert/explorer/testnet/tx/bc7ba346d1dae7546e4753fb1fcef66965b8af5068245e999a188520feefa300
+  ✓ carla: credit.redeem  https://stellar.expert/explorer/testnet/tx/d3da3d74f2cb413222640661ea048c4cbe420db7c1b8b3a5c639fd5f1f4aa05e
+  ✓ davi: credit.redeem  https://stellar.expert/explorer/testnet/tx/6b5fca0dde305a22e453e27fc5e50805551c084386964feb9e1724181a3440c4
+  loja recebeu: "40000000000"
+  cofre: {"bids":"0","common":"0","fee":"4000000000","reserve_fund":"800000000","reserved":"0"}
+
+== Acerto final (art. 32): fundo de reserva e sobra do fundo comum, em partes iguais entre
+   quem pagou tudo. Qualquer um fecha o acerto e pede o resgate; o dinheiro vai ao membro.
+  a dividir: 80 tBRL
+  ✓ loja: group.settle  https://stellar.expert/explorer/testnet/tx/02ff4572c52f181aa82bb08762cb14e799f30b9e8f538cc9481f893d5262bd1c
+  parte de cada um: 20 tBRL
+  ✓ loja: group.claim_share  https://stellar.expert/explorer/testnet/tx/670c1dcbbe533ea882d603da6eac9657f02d4aea9fc7432e12a1fb63adaab0c6
+  ✓ loja: group.claim_share  https://stellar.expert/explorer/testnet/tx/b8cd2a685ae62ed863cdd4cde6ff8758b683a73a712cb8d30cb64e8458ce6dc7
+  ✓ loja: group.claim_share  https://stellar.expert/explorer/testnet/tx/b118d6a800b1638b7701c98092019951eba64e89ac18235b13fec22e9ba60b7e
+  ✓ loja: group.claim_share  https://stellar.expert/explorer/testnet/tx/3105b579a80e032b5898fc208b912129f459df2b29c263ee4a42801b5152ecc2
+  ✓ recusado, loja: group.claim_share: Error(Contract, #26)
+    (#26: cada parte é paga uma vez só)
+  cofre: {"bids":"0","common":"0","fee":"4000000000","reserve_fund":"0","reserved":"0"}
+
+✔ Project: contempla
+  brl       CBTP2…AGEC   5b3a8b4f   ✓         fresh     —
+  registry  CBO4C…IYLF   9c30dfc4   ✓         fresh     —
+  beacon    CC2FZ…45WS   66bb8464   ✓         fresh     —
+  vault     CAU6D…77SR   2352f71c   ✓         fresh     brl
+  credit    CC37M…7Y36   c36eb0eb   ✓         fresh     registry, vault
+  group     CC35V…X4XT   c00def90   ✓         fresh     brl, vault, credit, beacon
+exit=0
