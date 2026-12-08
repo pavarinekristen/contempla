@@ -214,6 +214,13 @@ fn only_the_admin_invites_and_removes_before_start() {
     }]);
     assert!(t.group.try_invite(&golpe).is_err());
     assert!(!t.group.is_invited(&golpe));
+    // Nem tira ninguém: remover também é só do admin.
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "remove", args: (&t.m[3],).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.group.try_remove(&t.m[3]).is_err());
+    assert_eq!(t.group.members().len(), 4);
     // O admin tira quem ocupou a cota antes do início; a cota volta a ficar livre.
     t.as_people();
     t.group.remove(&t.m[3]);
@@ -1304,6 +1311,14 @@ fn non_member_repeated_and_revoked_votes_do_not_count() {
     t.group.approve_code(&t.m[1], &PURPOSE_UPGRADE, &h);
     t.group.approve_code(&t.m[2], &PURPOSE_UPGRADE, &h);
     assert!(t.group.is_approved(&PURPOSE_UPGRADE, &h));
+    // Ninguém retira o voto de outro: a Ana não desfaz o voto do Bruno.
+    t.env.mock_auths(&[MockAuth {
+        address: &t.m[0],
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "revoke_code", args: (&t.m[1], PURPOSE_UPGRADE, &h).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.group.try_revoke_code(&t.m[1], &PURPOSE_UPGRADE, &h).is_err());
+    assert!(t.group.is_approved(&PURPOSE_UPGRADE, &h));
+    t.as_people();
     t.group.revoke_code(&t.m[2], &PURPOSE_UPGRADE, &h);
     assert!(!t.group.is_approved(&PURPOSE_UPGRADE, &h));
     assert_eq!(t.group.try_revoke_code(&t.m[2], &PURPOSE_UPGRADE, &h), Err(Ok(GroupError::NotVoted)));

@@ -1,4 +1,4 @@
-# cargo test --manifest-path contracts/group/Cargo.toml largest_allowed_group_fits_the_network_limits -- --nocapture  (2026-12-08T06:34:01Z)
+# cargo test --manifest-path contracts/group/Cargo.toml largest_allowed_group_fits_the_network_limits -- --nocapture  (2026-12-08T17:38:17Z)
 100 cotas, 25 assembleias, approve_code: Peak { instructions: 1487679, memory: 1608575, entries: 8, writes: 2, events: 212 }
 100 cotas, 25 assembleias, assemble: Peak { instructions: 49610852, memory: 30516382, entries: 123, writes: 11, events: 2168 }
 100 cotas, 25 assembleias, bid: Peak { instructions: 11933936, memory: 13201611, entries: 18, writes: 6, events: 772 }
@@ -9,4 +9,4 @@
 100 cotas, 25 assembleias, upgrade: Peak { instructions: 4719363, memory: 1848177, entries: 60, writes: 3, events: 328 }
 100 cotas, 25 assembleias, withdraw_bid: Peak { instructions: 6684634, memory: 8282021, entries: 16, writes: 5, events: 384 }
 sorteio com o sorteador real: 77393060 instruções, 31873330 bytes
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 52 filtered out; finished in 138.63s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 53 filtered out; finished in 145.54s
