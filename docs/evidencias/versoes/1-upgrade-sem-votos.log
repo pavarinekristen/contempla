@@ -1,0 +1,20 @@
+# v3.1.0, passo 1: atualizar o group para a v2 sem a aprovação dos membros   (2026-12-08T05:38:37Z)
+$ npx ctg upgrade group --network testnet --source admin --expected-hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Command failed: stellar contract invoke --id CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH --source-account admin --network testnet -- upgrade --new_wasm_hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+
+  Code: CAATINGA_INVOKE_FAILED
+
+  Hint: Ensure "group" exposes upgrade(new_wasm_hash) with admin auth, or use ctg deploy --upgrade for redeploy.
+──────────────────────────────────────────────────
+
+exit=1
+# o motivo: a mesma chamada, com o mesmo hash, simulada logo depois (#1 = NotApproved); o ctg upgrade só mostra uma dica genérica
+$ npx ctg read group.upgrade --network testnet --source admin -- --new_wasm_hash \89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+Error(Contract, #1)
+$ npx ctg read group.version
+1

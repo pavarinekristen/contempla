@@ -1,0 +1,27 @@
+# v3.1.0, passo 5: smoke (esperando group.version 2) e status   (2026-12-08T05:40:09Z)
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ credit.is_linked
+✔ group.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (9 reads)
+exit=0
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CDJVJ…KN4P   5b3a8b4f   ✓         fresh     —
+ℹ registry  CCXEI…EUOG   a7c9dddc   ✓         fresh     —
+ℹ beacon    CAFNO…ZHHK   c40e44f3   ✓         fresh     —
+ℹ vault     CAERL…CKXL   cefe7b77   ✓         fresh     brl
+ℹ credit    CDTZL…ISD2   b638ca88   ✓         fresh     registry, vault
+ℹ group     CAKZ3…XOYH   89fa026a   ✓         fresh     brl, vault, credit, beacon
+exit=0

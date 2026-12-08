@@ -1,0 +1,9 @@
+# v3.1.0, passo 3: os três retiram os votos dados na finalidade errada   (2026-12-08T05:39:12Z)
+$ npx ctg invoke group.revoke_code --network testnet --source ana -- --member ana --purpose \2 --hash \89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+✓ ana retirou o voto
+$ npx ctg invoke group.revoke_code --network testnet --source bruno -- --member bruno --purpose \2 --hash \89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+✓ bruno retirou o voto
+$ npx ctg invoke group.revoke_code --network testnet --source carla -- --member carla --purpose \2 --hash \89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+✓ carla retirou o voto
+$ npx ctg read group.votes -- --purpose 2 --hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+0

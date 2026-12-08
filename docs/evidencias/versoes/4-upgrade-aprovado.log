@@ -1,0 +1,27 @@
+# v3.1.0, passo 4: os três aprovam o código para atualizar o grupo (finalidade 1); a mesma atualização passa, no mesmo endereço e com o estado do grupo, e os votos são consumidos   (2026-12-08T05:39:37Z)
+$ bash scripts/approve-code.sh grupo 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5 ana bruno carla
+✓ ana aprovou 89fa026a4940… para a finalidade grupo (1)
+✓ bruno aprovou 89fa026a4940… para a finalidade grupo (1)
+✓ carla aprovou 89fa026a4940… para a finalidade grupo (1)
+votos para grupo: 3, aprovado: true
+$ npx ctg read group.state   # antes
+{"assembly":2,"closed_at":1796708024,"deadline":1796708244,"phase":"Settled"}
+$ npx ctg upgrade group --network testnet --source admin --expected-hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5 --generate
+ℹ Network: testnet (flag)
+✔ Upgrade complete
+ℹ Contract: group
+ℹ Contract ID: CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH
+ℹ WASM hash: 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+ℹ Artifacts updated: /home/<usuario>/contempla/caatinga.artifacts.json
+
+✔ Bindings generated
+ℹ   group → ./bindings/group
+exit=0
+$ npx ctg read group.version
+2
+$ npx ctg read group.state   # depois: o mesmo
+{"assembly":2,"closed_at":1796708024,"deadline":1796708244,"phase":"Settled"}
+$ npx ctg read group.votes -- --purpose 1 --hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5   # consumidos
+0
+$ npx ctg read group.is_approved -- --purpose 1 --hash 89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5
+false
