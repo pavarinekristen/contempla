@@ -70,7 +70,7 @@ export const VaultError = {
    */
   2 : { message: "NotWired" },
   /**
-   * A reserva tem de ser maior que zero e no máximo o valor da carta.
+   * A reserva tem de ser exatamente o valor da carta.
    */
   3 : { message: "WrongValue" },
   /**

@@ -26,11 +26,12 @@ export interface PaidEvent {
    */
   { tag: "Drawing"; values: readonly [bigint, string] } |
   /**
-   * Todas as assembleias realizadas; falta o acerto final.
+   * Todas as assembleias realizadas. Até o `deadline` do estado é a carência: ainda se
+   * pagam parcelas atrasadas. Depois dela, qualquer um fecha o acerto final.
    */
   { tag: "Finished"; values: void } |
   /**
-   * Sobra dividida entre quem pagou tudo.
+   * Acerto fechado: cada membro com direito resgata a sua parte da sobra.
    */
   { tag: "Settled"; values: void };
 
@@ -47,7 +48,7 @@ export interface State {
    */
   closed_at: bigint;
   /**
-   * A partir de quando a assembleia pode ser fechada.
+   * A partir de quando a assembleia pode ser fechada; na fase Finished, o fim da carência.
    */
   deadline: bigint;
   phase: Phase;
@@ -83,6 +84,15 @@ export interface JoinedEvent {
   data: {
     member: string;
   };
+}
+
+/**
+ * Votos para um código e uma finalidade, com a época em que foram dados: votos de uma
+ * época anterior (antes de outra mudança de código) não contam.
+ */
+export interface VoteSet {
+  epoch: number;
+  voters: Array<string>;
 }
 
 /**
@@ -166,7 +176,7 @@ export interface DefaultedEvent {
  */
 export const GroupError = {
   /**
-   * Código (hash do WASM) sem a aprovação da maioria dos membros ativos para essa finalidade.
+   * Código (hash do WASM) sem a aprovação da maioria das cotas para essa finalidade.
    */
   1 : { message: "NotApproved" },
   2 : { message: "NotStarted" },
@@ -200,7 +210,8 @@ export const GroupError = {
    */
   13 : { message: "BidExists" },
   /**
-   * Ainda não chegou a hora (prazo da assembleia ou da nova tentativa de sorteio).
+   * Ainda não chegou a hora (prazo da assembleia, da nova tentativa de sorteio ou do fim
+   * da carência).
    */
   14 : { message: "TooEarly" },
   15 : { message: "Defaulted" },
@@ -218,7 +229,7 @@ export const GroupError = {
    */
   22 : { message: "UnknownPurpose" },
   /**
-   * Ninguém com todas as parcelas pagas para receber a sobra.
+   * Ninguém pagou parcela nenhuma: não há sobra de ninguém para dividir.
    */
   23 : { message: "NothingToSettle" },
   /**
@@ -230,14 +241,22 @@ export const GroupError = {
    */
   25 : { message: "NoBidToWithdraw" },
   /**
-   * A parte da sobra deste membro já foi paga.
+   * Nada novo a resgatar: a parte da sobra deste membro já foi paga.
    */
   26 : { message: "AlreadyClaimed" },
   /**
    * Parâmetros do grupo fora dos limites (valores positivos, taxas até 100%, até
    * MAX_MEMBERS cotas e até MAX_SLOTS contemplações por assembleia).
    */
-  27 : { message: "InvalidParams" }
+  27 : { message: "InvalidParams" },
+  /**
+   * Nenhuma carta congelada com saldo, de um inadimplente, para cancelar.
+   */
+  28 : { message: "NothingToCancel" },
+  /**
+   * Rodada nova só com outro sorteador, aprovado pelos membros.
+   */
+  29 : { message: "SameBeacon" }
 }
 
 export interface GroupError {
@@ -249,6 +268,10 @@ export interface GroupError {
  */
 export interface MemberInfo {
   contemplated: boolean;
+  /**
+   * Quanto pôs no fundo comum: a parte de cada parcela paga e o lance que venceu.
+   */
+  contributed: bigint;
   defaulted: boolean;
   /**
    * Quantas parcelas (assembleias) já pagou.
@@ -258,6 +281,23 @@ export interface MemberInfo {
    * Parte do fundo comum já antecipada por lance, descontada das próximas parcelas.
    */
   prepaid: bigint;
+}
+
+/**
+ * Como a sobra é dividida, fixado no acerto, em três faixas, nesta ordem:
+ * 1. cada um dos `pending` (pagou tudo e nunca foi contemplado) recebe até `refund`: o valor
+ * da carta, limitado ao que ele pôs no fundo comum (art. 31);
+ * 2. quem nunca foi contemplado e não pagou tudo recebe de volta o que pôs no fundo comum
+ * (art. 30), em proporção, até `restitution` no total;
+ * 3. o resto, em partes iguais entre os `paid_up` que pagaram tudo ou, se ninguém pagou tudo,
+ * na proporção das parcelas pagas (`installments` no total).
+ */
+export interface Settlement {
+  installments: number;
+  paid_up: number;
+  pending: number;
+  refund: bigint;
+  restitution: bigint;
 }
 
 /**
@@ -326,8 +366,12 @@ export interface ContemplatedEvent {
 export interface GroupSettledEvent {
   name: "GroupSettled";
   data: {
-    share?: bigint;
-    members?: number;
+    pending?: number;
+    paid_up?: number;
+    /**
+     * A sobra no momento do acerto (o que aparecer depois também é dividido).
+     */
+    pool?: bigint;
   };
 }
 
@@ -338,7 +382,7 @@ export interface ShareClaimedEvent {
   name: "ShareClaimed";
   data: {
     member: string;
-    share?: bigint;
+    amount?: bigint;
   };
 }
 
@@ -375,5 +419,34 @@ export interface AssemblySummaryEvent {
     contemplated?: number;
   };
 }
-    export type ContractEvent = PaidEvent | JoinedEvent | InvitedEvent | RemovedEvent | CodeVoteEvent | UpgradedEvent | BeaconSetEvent | BidPlacedEvent | DefaultedEvent | DrawRetriedEvent | RegularizedEvent | AssemblyHeldEvent | BidWithdrawnEvent | ContemplatedEvent | GroupSettledEvent | ShareClaimedEvent | AssemblyClosedEvent | NotEnoughFundsEvent | AssemblySummaryEvent;
+
+/**
+ * A carta de um inadimplente, cancelada depois da carência; o saldo dela entrou na sobra.
+ */
+export interface LetterCancelledEvent {
+  name: "LetterCancelled";
+  data: {
+    member: string;
+    /**
+     * Devolvido ao titular: o que ele pôs no fundo comum menos o que gastou da carta.
+     */
+    refunded?: bigint;
+    /**
+     * O resto do saldo, que entrou na sobra.
+     */
+    released?: bigint;
+  };
+}
+
+/**
+ * Saldo de uma carta não usada pago em dinheiro ao titular, no fim do grupo (art. 31).
+ */
+export interface LetterCashedOutEvent {
+  name: "LetterCashedOut";
+  data: {
+    member: string;
+    amount?: bigint;
+  };
+}
+    export type ContractEvent = PaidEvent | JoinedEvent | InvitedEvent | RemovedEvent | CodeVoteEvent | UpgradedEvent | BeaconSetEvent | BidPlacedEvent | DefaultedEvent | DrawRetriedEvent | RegularizedEvent | AssemblyHeldEvent | BidWithdrawnEvent | ContemplatedEvent | GroupSettledEvent | ShareClaimedEvent | AssemblyClosedEvent | NotEnoughFundsEvent | AssemblySummaryEvent | LetterCancelledEvent | LetterCashedOutEvent;
     

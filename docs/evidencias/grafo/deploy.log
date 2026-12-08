@@ -1,0 +1,42 @@
+# v3.0.0: grafo novo com as correções da revisão (o anterior fica no histórico de cada contrato)   (2026-12-08T05:23:25Z)
+$ npx ctg deploy --force --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] brl
+ℹ   Contract ID: CDJVJ6QO56NVP5EV47FICVBAMLPSYJKQH6ZYFA4NCOMYI7RAV2PSKN4P
+ℹ [deployed] registry
+ℹ   Contract ID: CCXEIAD6NMBKWN324MVGMJXXDGPQLBJ5QWGLWPI5OFJXFLVLBUFSEUOG
+ℹ [deployed] beacon
+ℹ   Contract ID: CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK
+ℹ [deployed] vault
+ℹ   Contract ID: CAERLBGC7PCW672DVBZSDVGWZOBN3AO66K4IKMW6VE6W5TIWRFAWCKXL
+ℹ [deployed] credit
+ℹ   Contract ID: CDTZLEAW4FF66RDGAGVZE35PYLOYQC77T2SWYAE4Q554MXXZWJCJISD2
+ℹ [deployed] group
+ℹ   Contract ID: CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH
+ℹ Artifacts updated: caatinga.artifacts.json
+
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   credit.is_linked
+ℹ   group.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+
+✔ Bindings generated
+ℹ   brl → ./bindings/brl
+ℹ   registry → ./bindings/registry
+ℹ   beacon → ./bindings/beacon
+ℹ   vault → ./bindings/vault
+ℹ   credit → ./bindings/credit
+ℹ   group → ./bindings/group
+
+ℹ Next:
+ℹ   npm run dev
+exit=0

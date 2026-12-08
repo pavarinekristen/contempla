@@ -33,6 +33,28 @@ export interface RedeemedEvent {
 }
 
 /**
+ * Event: Cancelled
+ */
+export interface CancelledEvent {
+  name: "Cancelled";
+  data: {
+    holder: string;
+    released?: bigint;
+  };
+}
+
+/**
+ * Event: CashedOut
+ */
+export interface CashedOutEvent {
+  name: "CashedOut";
+  data: {
+    holder: string;
+    amount?: bigint;
+  };
+}
+
+/**
  * Error Enum: CreditError
  */
 export const CreditError = {
@@ -58,7 +80,11 @@ export const CreditError = {
    * Mais do que resta na carta.
    */
   7 : { message: "OverLimit" },
-  9 : { message: "InvalidAmount" }
+  9 : { message: "InvalidAmount" },
+  /**
+   * Só uma carta congelada pode ser cancelada.
+   */
+  10 : { message: "NotFrozen" }
 }
 
 export interface CreditError {
@@ -75,5 +101,5 @@ export interface FrozenChangedEvent {
     frozen?: boolean;
   };
 }
-    export type ContractEvent = IssuedEvent | RedeemedEvent | FrozenChangedEvent;
+    export type ContractEvent = IssuedEvent | RedeemedEvent | CancelledEvent | CashedOutEvent | FrozenChangedEvent;
     
