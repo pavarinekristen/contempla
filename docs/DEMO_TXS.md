@@ -103,7 +103,7 @@ Geradas pelo `bash scripts/demo.sh` em 2026-12-08T01:32:08Z (UTC), rodado no bas
 | carla | `credit.redeem` | [`d3da3d74f2…`](https://stellar.expert/explorer/testnet/tx/d3da3d74f2cb413222640661ea048c4cbe420db7c1b8b3a5c639fd5f1f4aa05e) |
 | davi | `credit.redeem` | [`6b5fca0dde…`](https://stellar.expert/explorer/testnet/tx/6b5fca0dde305a22e453e27fc5e50805551c084386964feb9e1724181a3440c4) |
 
-## Acerto final (art. 32): fundo de reserva e sobra do fundo comum, em partes iguais entre
+## Acerto final (art. 32): fundo de reserva e sobra do fundo comum, em partes iguais entre quem pagou tudo. Qualquer um fecha o acerto e pede o resgate; o dinheiro vai ao membro.
 
 | Quem | Chamada | Transação |
 |---|---|---|

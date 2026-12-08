@@ -990,7 +990,8 @@ impl Peak {
     }
 }
 
-/// Um grupo inteiro com `n` cotas e `assemblies` assembleias, com o group em WASM: todos
+/// Um grupo inteiro com `n` cotas e `assemblies` assembleias, com o group em WASM: a maioria
+/// aprova e faz um upgrade logo depois do início (a contagem de votos com o grupo cheio), todos
 /// pagam todas as parcelas, todos os elegíveis dão lance em cada assembleia (o lance antigo
 /// volta no novo), os perdedores da penúltima retiram o lance, e no fim cada um resgata a
 /// sua parte da sobra. Devolve o pico de cada operação.
@@ -1024,6 +1025,16 @@ fn run_scale(n: u32, assemblies: u32) -> std::collections::BTreeMap<&'static str
     group.start();
     let mut peaks = std::collections::BTreeMap::new();
     let mut take = |op: &'static str, env: &Env| peaks.entry(op).or_insert_with(Peak::default).take(env);
+    // Contagem de votos com o grupo cheio: a maioria aprova a v2 para atualizar o grupo, e o
+    // upgrade lê a entrada de cada membro para contar os ativos.
+    let v2 = env.deployer().upload_contract_wasm(group_v2::WASM);
+    for who in people.iter().take(n as usize / 2 + 1) {
+        group.approve_code(who, &PURPOSE_UPGRADE, &v2);
+        take("approve_code", &env);
+    }
+    group.upgrade(&v2);
+    take("upgrade", &env);
+    assert_eq!(group.version(), 2);
     for a in 1..=assemblies {
         for who in &people {
             group.pay(who);

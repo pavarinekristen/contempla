@@ -30,7 +30,7 @@ Riscos e o que o código faz:
 
 - **Voto com finalidade.** Cada voto diz para que serve: atualizar o grupo (`1`) ou trocar o sorteador (`2`). Um código aprovado como sorteador não serve para atualizar o grupo, e vice-versa. Isso fecha o ataque que a revisão encontrou: o admin pegar os votos dados ao WASM do sorteador e trocar o código do grupo por ele, o que seria irreversível e prenderia o cofre (`beacon_votes_do_not_upgrade_the_group`; na testnet, [`versoes/2-votos-na-finalidade-errada.log`](evidencias/versoes/2-votos-na-finalidade-errada.log)).
 - **Voto de uma vez só.** Os votos usados numa atualização ou numa troca de sorteador são apagados. Voltar para uma versão anterior é outra mudança, com votos novos. Rollback não é atalho para fugir da votação (`upgrade_consumes_the_votes_in_this_code`, `set_beacon_needs_an_approved_code_and_the_votes_are_consumed`).
-- **Nada muda durante o sorteio.** Enquanto uma assembleia espera a rodada do drand, `upgrade` e `set_beacon` são recusados: ninguém escolhe o código que vai sortear depois de ver o número. Se a rodada não for entregue em 1 hora (o drand parou, o sorteador quebrou), qualquer um fixa uma rodada nova (`retry_draw`) e o sorteador pode ser trocado, com votos, para o grupo não travar (`no_code_changes_while_a_draw_is_pending`, `a_new_round_can_be_fixed_only_after_the_draw_timeout`).
+- **Nada muda durante o sorteio.** Enquanto uma assembleia espera a rodada do drand, `upgrade` e `set_beacon` são recusados: ninguém escolhe o código que vai sortear depois de ver o número. Se a rodada não for entregue em 1 hora (o drand parou, o sorteador quebrou), qualquer um fixa uma rodada nova (`retry_draw`) e o sorteador pode ser trocado, com votos, para o grupo não travar. O preço dessa saída: depois de 1 hora, o número da rodada antiga já é público, e um código já aprovado poderia entrar antes do sorteio. Por isso quem participa deve realizar a assembleia logo que a rodada sai; qualquer um pode chamar o `assemble` (`no_code_changes_while_a_draw_is_pending`, `a_new_round_can_be_fixed_only_after_the_draw_timeout`).
 - **Dependência trocada por baixo.** Um sorteador viciado (sempre o mesmo número) só entraria no grupo pelo `set_beacon`, que exige o hash aprovado. Um contrato com outro código tem outro hash.
 - **Troca no meio de uma assembleia.** O fechamento grava qual sorteador vale para aquela assembleia; trocar depois só vale para as próximas.
 - **Antes do início.** Antes do primeiro membro, o admin liga o sorteador sozinho (é o primeiro `ctg wire`). Do primeiro membro até o grupo começar (com todas as cotas preenchidas), nenhuma aprovação conta, então nem o grupo nem o sorteador mudam: ninguém aprova sozinho num grupo vazio (`approvals_do_not_count_before_the_group_starts`).
@@ -54,6 +54,15 @@ Mesmo assim, o código segue checagens antes de efeitos: o cofre atualiza os bal
 | Carta nunca usada | Continua reservada e valendo depois do acerto. A conversão em dinheiro do art. 31 não está nesta versão. | (mesmo teste) |
 | Taxa de administração | Só o admin do cofre saca, e só esse balde. | `fees_only_by_admin_and_only_the_fee_bucket` |
 
+Limitações conhecidas desta versão, apontadas pela segunda revisão do código e ainda não corrigidas no contrato implantado:
+
+| Situação | O que acontece | Correção prevista |
+|---|---|---|
+| Quem se regulariza quando o fundo comum livre não cobre o saldo da carta | Sai da inadimplência, mas a carta continua congelada, e nada a descongela depois (o `pay` só tenta na volta). O saldo dela fica no fundo livre e entra no acerto, dividido entre todos. | Uma função para descongelar quando o fundo cobrir, chamável por qualquer um. |
+| Atraso na última parcela | Depois da última assembleia, o grupo não recebe mais parcelas: quem perdeu esse prazo fica fora do acerto. | Uma carência depois da última assembleia, antes do acerto. |
+| Inadimplência marcada depois do acerto | O saldo da carta congelada volta ao fundo livre, mas as partes já foram fixadas: esse valor fica no cofre. | Marcar antes do acerto (o próprio `settle` avisa no comentário) ou dividir por acumulador. |
+| Ninguém pagou todas as parcelas | O acerto é recusado (`NothingToSettle`) e a sobra fica no cofre. | Devolução proporcional às parcelas pagas. |
+
 O que continua sendo risco de verdade: o contemplado pode gastar a carta inteira logo depois da assembleia e parar de pagar. A inadimplência só pode ser marcada depois do fechamento da assembleia seguinte, e aí a carta já foi gasta. Sem garantia sobre o bem (no consórcio de verdade, o bem fica alienado ao grupo), quem pagou tudo recebe uma sobra menor no acerto. Está escrito no [`LEI.md`](LEI.md) como fora desta versão.
 
 ## 5. Até onde o grupo escala
@@ -61,14 +70,15 @@ O que continua sendo risco de verdade: o contemplado pode gastar a carta inteira
 Uma transação na Soroban tem limites (testnet e mainnet, conferidos com `stellar network settings`): 400 milhões de instruções, 40 MiB de memória, 400 entradas lidas ou gravadas, 200 gravadas e 16 KiB de eventos. O que o Contempla faz para caber:
 
 - **Nenhuma operação paga uma lista de pessoas.** Antes, o sorteio devolvia cada lance perdedor e o acerto pagava cada membro dentro de uma transação só. Medido com o group em WASM, um grupo de 20 cotas com todos dando lance já passava do limite de memória no primeiro sorteio (106 MB). Agora cada um retira o próprio lance e resgata a própria parte, e o sorteio lê o valor dos lances no próprio grupo, sem uma chamada ao cofre por lance.
-- **Tetos medidos, conferidos no construtor.** Até `MAX_MEMBERS` = 100 cotas e até `MAX_SLOTS` = 4 contemplações por assembleia (cada contemplação emite uma carta e reserva o valor no cofre, na mesma transação). O teste `largest_allowed_group_fits_the_network_limits` roda um grupo de 100 cotas e 25 assembleias do começo ao fim, com o group em WASM, todos pagando e todos os elegíveis dando lance em cada assembleia, e confere cada operação contra os limites, com o custo da conferência BLS real somado ao sorteio. Os picos estão em [`escala/escala.log`](evidencias/escala/escala.log):
+- **Tetos medidos, conferidos no construtor.** Até `MAX_MEMBERS` = 100 cotas e até `MAX_SLOTS` = 4 contemplações por assembleia (cada contemplação emite uma carta e reserva o valor no cofre, na mesma transação). O teste `largest_allowed_group_fits_the_network_limits` roda um grupo de 100 cotas e 25 assembleias do começo ao fim, com o group em WASM, todos pagando e todos os elegíveis dando lance em cada assembleia, e confere cada operação contra os limites, com o custo da conferência BLS real somado ao sorteio. Logo depois do início, a maioria aprova e faz um upgrade, para medir a contagem de votos com o grupo cheio. Os picos estão em [`escala/escala.log`](evidencias/escala/escala.log):
 
 | Operação (pior vez, 100 cotas) | Instruções | Memória | Entradas (gravadas) | Eventos |
 |---|---|---|---|---|
-| `assemble`, com a conferência BLS real somada | 69,7 milhões (17%) | 31,5 MB (75%) | 123 (11) | 2,0 KiB |
+| `assemble`, com a conferência BLS real somada | 69,9 milhões (17%) | 31,7 MB (76%) | 123 (11) | 2,1 KiB |
+| `upgrade` (conta os votos dos 100 membros) | 7,8 milhões | 1,9 MB | 109 (3) | 0,3 KiB |
 | `settle` | 7,8 milhões | 3,8 MB | 105 (1) | 0,1 KiB |
-| `bid` (com a devolução do lance antigo) | 11,8 milhões | 13,1 MB | 18 (6) | 0,8 KiB |
-| `pay`, `withdraw_bid`, `claim_share`, `close_assembly` | até 6,6 milhões | até 8,2 MB | até 16 (5) | até 0,6 KiB |
+| `bid` (com a devolução do lance antigo) | 11,9 milhões | 13,2 MB | 18 (6) | 0,8 KiB |
+| `pay`, `withdraw_bid`, `claim_share`, `approve_code`, `close_assembly` | até 6,7 milhões | até 8,3 MB | até 16 (5) | até 0,6 KiB |
 
 A memória do sorteio é o que limita, e é por isso que o teto de contemplações por assembleia é 4.
 
