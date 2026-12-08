@@ -4,6 +4,10 @@
 
 Projeto da trilha **Multi-Contract & Composable DeFi** do Latam Caatinga Bounties.
 
+**Vídeo (2:58):** [youtu.be/JQKxEf0RHLM](https://youtu.be/JQKxEf0RHLM), com a demonstração e a governança gravadas ao vivo na testnet.
+
+> **Video (2:58, narrated in Portuguese):** [youtu.be/JQKxEf0RHLM](https://youtu.be/JQKxEf0RHLM)
+>
 > **English summary.** Contempla brings the Brazilian *consórcio* (a regulated group-savings scheme: members pay monthly installments into a common fund, and each assembly awards credit letters by lottery and by bid) to Stellar as six composable Soroban contracts:
 >
 > - `brl` (SEP-41 test token), `registry` (accredited stores), `beacon` (verifies drand quicknet rounds on-chain with the BLS12-381 host functions), `vault` (holds the money in buckets: common fund, reserved, reserve fund, fee, bids), `credit` (non-transferable credit letter, redeemable only at accredited stores) and `group` (invited members, installments, assemblies, defaults, final settlement and member-approved code).
