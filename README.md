@@ -41,20 +41,20 @@ Com 4 cotas e 2 assembleias, cada assembleia tem 2 vagas, e o grupo termina com 
 
 ## Na testnet
 
-O grafo atual (tag `v3.0.0`), depois do ciclo de versões: o `group` na v2, atualizado no lugar; o `beacon` de volta à v1, depois de um rollback. O estado completo está em [`caatinga.artifacts.json`](caatinga.artifacts.json), com o histórico de cada contrato, inclusive os grafos anteriores (`reason: force-redeploy`).
+O grafo atual (tag `v4.0.0`), depois do ciclo de versões: o `group` na v2, atualizado no lugar; o `beacon` de volta à v1, depois de um rollback. O estado completo está em [`caatinga.artifacts.json`](caatinga.artifacts.json), com o histórico de cada contrato, inclusive os grafos anteriores (`reason: force-redeploy`).
 
 | Contrato | Endereço | Hash do WASM | Versão |
 |---|---|---|---|
-| `brl` | [`CDJVJ6QO…V2PSKN4P`](https://stellar.expert/explorer/testnet/contract/CDJVJ6QO56NVP5EV47FICVBAMLPSYJKQH6ZYFA4NCOMYI7RAV2PSKN4P) | `5b3a8b4f` | imutável |
-| `registry` | [`CCXEIAD6…UFSEUOG`](https://stellar.expert/explorer/testnet/contract/CCXEIAD6NMBKWN324MVGMJXXDGPQLBJ5QWGLWPI5OFJXFLVLBUFSEUOG) | `a7c9dddc` | imutável |
-| `beacon` | [`CAFNO65M…S6FYZHHK`](https://stellar.expert/explorer/testnet/contract/CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK) | `c40e44f3` | v1 (troca por contrato novo, com aprovação) |
-| `vault` | [`CAERLBGC…RFAWCKXL`](https://stellar.expert/explorer/testnet/contract/CAERLBGC7PCW672DVBZSDVGWZOBN3AO66K4IKMW6VE6W5TIWRFAWCKXL) | `cefe7b77` | imutável |
-| `credit` | [`CDTZLEAW…JCJISD2`](https://stellar.expert/explorer/testnet/contract/CDTZLEAW4FF66RDGAGVZE35PYLOYQC77T2SWYAE4Q554MXXZWJCJISD2) | `b638ca88` | imutável |
-| `group` | [`CAKZ3DDI…44EJXOYH`](https://stellar.expert/explorer/testnet/contract/CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH) | `89fa026a` | v2 (atualização no lugar, com aprovação) |
+| `brl` | [`CBQ4ZITG…6KR65V5K`](https://stellar.expert/explorer/testnet/contract/CBQ4ZITGVNEFX4IIWEJA3Y3XHMBUJM7LTW3BLTHX7IILGFQZ6KR65V5K) | `5b3a8b4f` | imutável |
+| `registry` | [`CBKGMOIJ…72VKNAEM`](https://stellar.expert/explorer/testnet/contract/CBKGMOIJK6GWHIKWOYNLZR3LZP5IWITTGAPRY6EGKIZVZMAI72VKNAEM) | `9df0e5a0` | imutável |
+| `beacon` | [`CCNDNRRV…A3VP35SD`](https://stellar.expert/explorer/testnet/contract/CCNDNRRV2TCU5BTGOI4CVSBGBPT4V7OV5WPBZEHSNL5LI6RIA3VP35SD) | `c40e44f3` | v1 (troca por contrato novo, com aprovação) |
+| `vault` | [`CAKQQ3LA…NEB7EMXO`](https://stellar.expert/explorer/testnet/contract/CAKQQ3LA3HSSCV473DBSKC6DPSJVNYR7VEIDTE3G7VP2J6JUNEB7EMXO) | `cefe7b77` | imutável |
+| `credit` | [`CBCBOILJ…AWDZUQDR`](https://stellar.expert/explorer/testnet/contract/CBCBOILJ6HVOGGCDIIJ5MSKUC7C7WA3EW6AVYFJGHNGMHULSAWDZUQDR) | `52628b64` | imutável |
+| `group` | [`CDUZSMZX…OLLX22SL`](https://stellar.expert/explorer/testnet/contract/CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL) | `0aa48cc6` | v2 (atualização no lugar, com aprovação) |
 
-- **Demonstração de ponta a ponta**, rodada no bash 3.2.57 (o do macOS): convites, duas assembleias, quatro contemplados (Bruno por sorteio e Carla por lance na 1ª, com o lance do Bruno retirado; Ana e Davi por sorteio na 2ª), compra recusada fora do cadastro, a carência (acerto e saldo em dinheiro recusados antes do fim dela), o Davi recebendo em dinheiro os 1.000 tBRL da carta que não usou (art. 31), e o acerto final, com 20 tBRL resgatados por cada um. Cada transação em [`docs/DEMO_TXS.md`](docs/DEMO_TXS.md); a saída completa em [`docs/evidencias/demo/demo.log`](docs/evidencias/demo/demo.log).
-- **Prazo de vida (TTL):** instâncias e códigos estendidos em 8/12/2026 até o ledger 7.136.990 ou mais (cerca de 58 dias; `scripts/extend-ttl.sh`, saída em [`docs/evidencias/ttl/extend-ttl.log`](docs/evidencias/ttl/extend-ttl.log)).
-- **Os grafos anteriores** continuam na testnet, encerrados, e as evidências deles ficam como histórico: o primeiro (tags `v1.x`), com a falha de governança que a primeira revisão encontrou, em [`docs/evidencias/v1/`](docs/evidencias/v1/); o segundo (tags `v2.x`), antes das revisões cegas do código, em [`docs/evidencias/v2/`](docs/evidencias/v2/).
+- **Demonstração de ponta a ponta**, rodada no bash 3.2.57 (o do macOS): convites, duas assembleias, quatro contemplados (Bruno por lance e Davi por sorteio na 1ª, com o lance da Carla retirado; Ana e Carla por sorteio na 2ª), compra recusada fora do cadastro, a carência (acerto e saldo em dinheiro recusados antes do fim dela), o Davi recebendo em dinheiro os 1.000 tBRL da carta que não usou (art. 31), e o acerto final, com 20 tBRL resgatados por cada um. Cada transação em [`docs/DEMO_TXS.md`](docs/DEMO_TXS.md); a saída completa em [`docs/evidencias/demo/demo.log`](docs/evidencias/demo/demo.log).
+- **Prazo de vida (TTL):** instâncias e códigos estendidos em 8/12/2026 até o ledger 7.137.936 ou mais (cerca de 58 dias; `scripts/extend-ttl.sh`, saída em [`docs/evidencias/ttl/extend-ttl.log`](docs/evidencias/ttl/extend-ttl.log)).
+- **Os grafos anteriores** continuam na testnet, encerrados, e as evidências deles ficam como histórico: o primeiro (tags `v1.x`), com a falha de governança que a primeira revisão encontrou, em [`docs/evidencias/v1/`](docs/evidencias/v1/); o segundo (tags `v2.x`), antes das revisões cegas do código, em [`docs/evidencias/v2/`](docs/evidencias/v2/); o terceiro (tags `v3.x`), antes da revisão cega do projeto inteiro, em [`docs/evidencias/v3/`](docs/evidencias/v3/).
 
 ## Como o Caatinga foi usado
 
@@ -78,10 +78,11 @@ O que travou e quanto tempo custou, inclusive um bug do `ctg rollback` com a cau
 |---|---|---|
 | `v1.0.0` a `v1.2.1` | o primeiro grafo e o primeiro ciclo de versões (o voto ainda não dizia para que servia) | [`docs/evidencias/v1/versoes/`](docs/evidencias/v1/versoes/) |
 | `v2.0.0` a `v2.2.1` | o segundo grafo: voto por finalidade, acerto final e escala medida, antes das revisões cegas do código | [`docs/evidencias/v2/versoes/`](docs/evidencias/v2/versoes/) |
-| `v3.0.0` | o grafo atual, com as correções das revisões cegas, e a demonstração completa | [`grafo/`](docs/evidencias/grafo/), [`demo.log`](docs/evidencias/demo/demo.log) |
-| `v3.1.0` | `ctg upgrade group` para a v2 recusado sem votos (`Error(Contract, #1)`); três membros aprovam o hash **como sorteador** e o upgrade continua recusado; eles retiram esses votos, aprovam para atualizar o grupo, e o mesmo upgrade passa, no mesmo endereço e com o estado do grupo (na testnet, com o grupo já encerrado; com o grupo em andamento, nos testes); os votos usados somem | [`1-upgrade-sem-votos.log`](docs/evidencias/versoes/1-upgrade-sem-votos.log) a [`5-smoke-v3.1.0.log`](docs/evidencias/versoes/5-smoke-v3.1.0.log) |
-| `v3.2.0` | sorteador v2 num endereço novo; smoke vermelho; `ctg wire` recusado pelo contrato; três membros aprovam como sorteador; wire, smoke e status verdes, e os votos usados somem | [`6-deploy-beacon-v2.log`](docs/evidencias/versoes/6-deploy-beacon-v2.log) a [`10-wire-e-smoke-verdes.log`](docs/evidencias/versoes/10-wire-e-smoke-verdes.log) |
-| `v3.2.1` | `ctg rollback` do sorteador; smoke vermelho; o wire de volta também é recusado até os membros aprovarem de novo o código v1; depois tudo verde, `check-wasm` igual nos seis e `ctg regression` | [`11-rollback-beacon.log`](docs/evidencias/versoes/11-rollback-beacon.log) a [`16-regression.log`](docs/evidencias/versoes/16-regression.log) |
+| `v3.0.0` a `v3.2.1` | o terceiro grafo: carência, acerto em faixas, carta em dinheiro e saída do sorteio preso, antes da revisão cega do projeto inteiro | [`docs/evidencias/v3/versoes/`](docs/evidencias/v3/versoes/) |
+| `v4.0.0` | o grafo atual, com as correções da revisão cega do projeto, e a demonstração completa | [`grafo/`](docs/evidencias/grafo/), [`demo.log`](docs/evidencias/demo/demo.log) |
+| `v4.1.0` | `ctg upgrade group` para a v2 recusado sem votos (`Error(Contract, #1)`); três membros aprovam o hash **como sorteador** e o upgrade continua recusado; eles retiram esses votos, aprovam para atualizar o grupo, e o mesmo upgrade passa, no mesmo endereço e com o estado do grupo (na testnet, com o grupo já encerrado; com o grupo em andamento, nos testes); os votos usados somem | [`1-upgrade-sem-votos.log`](docs/evidencias/versoes/1-upgrade-sem-votos.log) a [`5-smoke-v4.1.0.log`](docs/evidencias/versoes/5-smoke-v4.1.0.log) |
+| `v4.2.0` | sorteador v2 num endereço novo; smoke vermelho; `ctg wire` recusado pelo contrato; três membros aprovam como sorteador; wire, smoke e status verdes, e os votos usados somem | [`6-deploy-beacon-v2.log`](docs/evidencias/versoes/6-deploy-beacon-v2.log) a [`10-wire-e-smoke-verdes.log`](docs/evidencias/versoes/10-wire-e-smoke-verdes.log) |
+| `v4.2.1` | `ctg rollback` do sorteador; smoke vermelho; o wire de volta também é recusado até os membros aprovarem de novo o código v1; depois tudo verde, `check-wasm` igual nos seis e `ctg regression` | [`11-rollback-beacon.log`](docs/evidencias/versoes/11-rollback-beacon.log) a [`16-regression.log`](docs/evidencias/versoes/16-regression.log) |
 
 Política por contrato: o `vault`, a `credit`, o `brl` e o `registry` não têm função de atualização; o `group` se atualiza no lugar; o `beacon` é trocado por contrato novo. Os dois últimos, só para códigos aprovados pelos membros para essa finalidade. Por quê, e o que acontece se uma dependência mudar: [`docs/COMPOSABILITY_RISKS.md`](docs/COMPOSABILITY_RISKS.md).
 
@@ -131,7 +132,7 @@ O smoke confere `registry.is_accredited` com a loja da demonstração. Num clone
 - [`docs/DEMO_TXS.md`](docs/DEMO_TXS.md): as transações da demonstração.
 - [`docs/FRICTION_LOG.md`](docs/FRICTION_LOG.md) e [`docs/METRICS.md`](docs/METRICS.md).
 - [`docs/doctor-first.txt`](docs/doctor-first.txt) e [`docs/doctor-last.txt`](docs/doctor-last.txt).
-- [`docs/evidencias/v1/`](docs/evidencias/v1/) e [`docs/evidencias/v2/`](docs/evidencias/v2/): as evidências dos grafos anteriores (tags `v1.x` e `v2.x`).
+- [`docs/evidencias/v1/`](docs/evidencias/v1/), [`docs/evidencias/v2/`](docs/evidencias/v2/) e [`docs/evidencias/v3/`](docs/evidencias/v3/): as evidências dos grafos anteriores (tags `v1.x`, `v2.x` e `v3.x`).
 
 ## Licença e código de terceiros
 
