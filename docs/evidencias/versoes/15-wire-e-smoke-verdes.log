@@ -1,0 +1,72 @@
+# v3.2.1, passo 15: wire aceito, votos consumidos, bindings do sorteador regenerados, smoke e status verdes   (2026-12-08T05:42:27Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   credit.is_linked
+ℹ   group.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+exit=0
+$ npx ctg read group.votes -- --purpose 2 --hash c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439   # consumidos
+0
+$ npx ctg generate beacon --network testnet
+ℹ Network: testnet (flag)
+✔ Client generated
+
+
+ℹ Contract: beacon
+ℹ Output: /home/<usuario>/contempla/bindings/beacon
+ℹ Import path: ./bindings/beacon
+
+ℹ Next: import bindings from the import path above, then run npm run dev
+exit=0
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ credit.is_linked
+✔ group.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (9 reads)
+exit=0
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CDJVJ…KN4P   5b3a8b4f   ✓         fresh     —
+ℹ registry  CCXEI…EUOG   a7c9dddc   ✓         fresh     —
+ℹ beacon    CAFNO…ZHHK   c40e44f3   ✓         fresh     —
+ℹ vault     CAERL…CKXL   cefe7b77   ✓         fresh     brl
+ℹ credit    CDTZL…ISD2   b638ca88   ✓         fresh     registry, vault
+ℹ group     CAKZ3…XOYH   89fa026a   ✓         fresh     brl, vault, credit, beacon
+exit=0
+$ npx ctg inspect beacon --network testnet
+ℹ Network: testnet (flag)
+ℹ Inspect: beacon
+ℹ Contract ID: CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK
+ℹ Artifact WASM hash: c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439
+ℹ Deployed at: 2026-12-08T05:23:52.411Z
+ℹ History entries: 11
+ℹ On-chain: reachable — Contract interface reachable on network.
+ℹ Local WASM: matches artifact
+ℹ   Local hash: c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439
+$ bash scripts/check-wasm.sh
+✓ brl  5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179  igual ao registrado e ao código on-chain (CDJVJ6QO56NVP5EV47FICVBAMLPSYJKQH6ZYFA4NCOMYI7RAV2PSKN4P)
+✓ registry  a7c9dddc8366647ed9f4665a22f605c9aa57eba55d07f643986af19588163ab8  igual ao registrado e ao código on-chain (CCXEIAD6NMBKWN324MVGMJXXDGPQLBJ5QWGLWPI5OFJXFLVLBUFSEUOG)
+✓ beacon  c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439  igual ao registrado e ao código on-chain (CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK)
+✓ vault  cefe7b776a951e0acb78a70caa114c8435264da82ebf43eac865a20a64cb6b83  igual ao registrado e ao código on-chain (CAERLBGC7PCW672DVBZSDVGWZOBN3AO66K4IKMW6VE6W5TIWRFAWCKXL)
+✓ credit  b638ca887c791e0339502af7d43045c565e84c48c285183f723e0cb409e1c2ad  igual ao registrado e ao código on-chain (CDTZLEAW4FF66RDGAGVZE35PYLOYQC77T2SWYAE4Q554MXXZWJCJISD2)
+✓ group  89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5  igual ao registrado e ao código on-chain (CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH)
+exit=0

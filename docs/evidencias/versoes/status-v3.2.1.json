@@ -1,0 +1,141 @@
+{
+  "project": "contempla",
+  "networks": [
+    {
+      "network": "testnet",
+      "contracts": [
+        {
+          "name": "brl",
+          "deployed": true,
+          "contractId": "CDJVJ6QO56NVP5EV47FICVBAMLPSYJKQH6ZYFA4NCOMYI7RAV2PSKN4P",
+          "wasmHash": "5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179",
+          "deployedAt": "2026-12-08T05:23:31.418Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "brl",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/brl",
+            "marker": {
+              "version": 1,
+              "contractId": "CDJVJ6QO56NVP5EV47FICVBAMLPSYJKQH6ZYFA4NCOMYI7RAV2PSKN4P",
+              "wasmHash": "5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:24:47.496Z"
+            }
+          }
+        },
+        {
+          "name": "registry",
+          "deployed": true,
+          "contractId": "CCXEIAD6NMBKWN324MVGMJXXDGPQLBJ5QWGLWPI5OFJXFLVLBUFSEUOG",
+          "wasmHash": "a7c9dddc8366647ed9f4665a22f605c9aa57eba55d07f643986af19588163ab8",
+          "deployedAt": "2026-12-08T05:23:41.970Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "registry",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/registry",
+            "marker": {
+              "version": 1,
+              "contractId": "CCXEIAD6NMBKWN324MVGMJXXDGPQLBJ5QWGLWPI5OFJXFLVLBUFSEUOG",
+              "wasmHash": "a7c9dddc8366647ed9f4665a22f605c9aa57eba55d07f643986af19588163ab8",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:24:47.460Z"
+            }
+          }
+        },
+        {
+          "name": "beacon",
+          "deployed": true,
+          "contractId": "CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK",
+          "wasmHash": "c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439",
+          "deployedAt": "2026-12-08T05:23:52.411Z",
+          "dependencies": [],
+          "bindings": {
+            "contractName": "beacon",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/beacon",
+            "marker": {
+              "version": 1,
+              "contractId": "CAFNO65MOH6MS5GBVHCSNKGOZMMDUV3SBBNZWLNJN352YUPHS6FYZHHK",
+              "wasmHash": "c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:42:51.239Z"
+            }
+          }
+        },
+        {
+          "name": "vault",
+          "deployed": true,
+          "contractId": "CAERLBGC7PCW672DVBZSDVGWZOBN3AO66K4IKMW6VE6W5TIWRFAWCKXL",
+          "wasmHash": "cefe7b776a951e0acb78a70caa114c8435264da82ebf43eac865a20a64cb6b83",
+          "deployedAt": "2026-12-08T05:24:00.527Z",
+          "dependencies": [
+            "brl"
+          ],
+          "bindings": {
+            "contractName": "vault",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/vault",
+            "marker": {
+              "version": 1,
+              "contractId": "CAERLBGC7PCW672DVBZSDVGWZOBN3AO66K4IKMW6VE6W5TIWRFAWCKXL",
+              "wasmHash": "cefe7b776a951e0acb78a70caa114c8435264da82ebf43eac865a20a64cb6b83",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:24:47.498Z"
+            }
+          }
+        },
+        {
+          "name": "credit",
+          "deployed": true,
+          "contractId": "CDTZLEAW4FF66RDGAGVZE35PYLOYQC77T2SWYAE4Q554MXXZWJCJISD2",
+          "wasmHash": "b638ca887c791e0339502af7d43045c565e84c48c285183f723e0cb409e1c2ad",
+          "deployedAt": "2026-12-08T05:24:11.283Z",
+          "dependencies": [
+            "registry",
+            "vault"
+          ],
+          "bindings": {
+            "contractName": "credit",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/credit",
+            "marker": {
+              "version": 1,
+              "contractId": "CDTZLEAW4FF66RDGAGVZE35PYLOYQC77T2SWYAE4Q554MXXZWJCJISD2",
+              "wasmHash": "b638ca887c791e0339502af7d43045c565e84c48c285183f723e0cb409e1c2ad",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:24:47.500Z"
+            }
+          }
+        },
+        {
+          "name": "group",
+          "deployed": true,
+          "contractId": "CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH",
+          "wasmHash": "89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5",
+          "deployedAt": "2026-12-08T05:40:01.988Z",
+          "dependencies": [
+            "brl",
+            "vault",
+            "credit",
+            "beacon"
+          ],
+          "bindings": {
+            "contractName": "group",
+            "status": "fresh",
+            "outputDir": "/home/<usuario>/contempla/bindings/group",
+            "marker": {
+              "version": 1,
+              "contractId": "CAKZ3DDIQ4K3FIVJXW6PLVNUK2JA7G3BBJG4SCI3AWYNKHQ444EJXOYH",
+              "wasmHash": "89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5",
+              "network": "testnet",
+              "generatedAt": "2026-12-08T05:40:05.234Z"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "zk": []
+}

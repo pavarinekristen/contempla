@@ -1,0 +1,7 @@
+# depois do ciclo de versões: ctg regression sem deploy (um deploy aqui criaria contratos novos, sem o wire)   (2026-12-08T05:42:59Z)
+$ npx ctg regression --network testnet --source admin --skip-test --skip-deploy --skip-generate
+ℹ Network: testnet (flag)
+ℹ Building contracts...
+ℹ Running smoke reads...
+✔ Regression recipe complete
+exit=0
