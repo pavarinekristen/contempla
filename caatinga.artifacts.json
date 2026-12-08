@@ -821,8 +821,8 @@
         },
         "group": {
           "contractId": "CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL",
-          "wasmHash": "e3f5aa0ced3cc3295c0fb20b4cc0571919fb39d2176e3c9f8cfa63333e2c500c",
-          "deployedAt": "2026-12-08T06:40:27.142Z",
+          "wasmHash": "0aa48cc687d5b4ba75aa72232bee3e8f3a7849318fd2c8e31831ca16e1a932ed",
+          "deployedAt": "2026-12-08T06:56:47.182Z",
           "sourcePath": "./contracts/group",
           "wasmPath": "./target/wasm32v1-none/release/group.wasm",
           "dependencies": [
@@ -1019,16 +1019,32 @@
                 "timestamp": "2026-12-08T05:40:01.988Z",
                 "checksum": "89fa026a4940e470ee5cccea51314078dbb272e2300086b1961b5ca1d3f96fb5"
               }
+            },
+            {
+              "contractId": "CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL",
+              "wasmHash": "e3f5aa0ced3cc3295c0fb20b4cc0571919fb39d2176e3c9f8cfa63333e2c500c",
+              "deployedAt": "2026-12-08T06:40:27.142Z",
+              "supersededAt": "2026-12-08T06:56:47.189Z",
+              "reason": "upgrade",
+              "upgradeType": "in-place",
+              "metadata": {
+                "gitCommit": "ec40d49fbfbb63393527816d5eaf2eb2c40a7a5c",
+                "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+                "caatingaVersion": "3.14.1",
+                "network": "testnet",
+                "timestamp": "2026-12-08T06:40:27.138Z",
+                "checksum": "e3f5aa0ced3cc3295c0fb20b4cc0571919fb39d2176e3c9f8cfa63333e2c500c"
+              }
             }
           ],
-          "upgradeStrategy": "redeploy",
+          "upgradeStrategy": "in-place",
           "metadata": {
-            "gitCommit": "ec40d49fbfbb63393527816d5eaf2eb2c40a7a5c",
+            "gitCommit": "439c80b797b1993247d67c284d64314abd522f0e",
             "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
             "caatingaVersion": "3.14.1",
             "network": "testnet",
-            "timestamp": "2026-12-08T06:40:27.138Z",
-            "checksum": "e3f5aa0ced3cc3295c0fb20b4cc0571919fb39d2176e3c9f8cfa63333e2c500c"
+            "timestamp": "2026-12-08T06:56:47.182Z",
+            "checksum": "0aa48cc687d5b4ba75aa72232bee3e8f3a7849318fd2c8e31831ca16e1a932ed"
           }
         }
       },
