@@ -1,0 +1,7 @@
+# v3.2.0, passo 9: três membros aprovam o código do sorteador v2, como sorteador   (2026-12-08T05:40:56Z)
+$ bash scripts/approve-code.sh sorteador f463bc6cc73c7804f37c0dcd1a571109aa5d0143b8581a7818f7c1bc2b3d72df ana bruno carla
+✓ ana aprovou f463bc6cc73c… para a finalidade sorteador (2)
+✓ bruno aprovou f463bc6cc73c… para a finalidade sorteador (2)
+✓ carla aprovou f463bc6cc73c… para a finalidade sorteador (2)
+votos para sorteador: 3, aprovado: true
+exit=0
