@@ -12,3 +12,7 @@ node_modules/
 
 # Registro de trabalho do agente
 .superpowers/
+
+# Python
+__pycache__/
+*.pyc

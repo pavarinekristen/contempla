@@ -25,7 +25,7 @@ Ponto de partida: `ctg init contempla --minimal` (o scaffold mínimo, sem fronte
 | 17:21 | `ctg build` dos seis contratos (workspace Cargo) | 40 s |
 | 17:22 | **`ctg deploy --no-wire` do grafo de seis contratos** | 63 s |
 
-**Do `ctg init` ao primeiro deploy do grafo: cerca de 7 minutos**, com as ferramentas já instaladas na máquina (Rust, Stellar CLI e Node vinham de um projeto anterior).
+**Do `ctg init` ao primeiro deploy do grafo: cerca de 7 minutos**, com as ferramentas já instaladas na máquina (Rust, Stellar CLI e Node vinham de um projeto anterior). O que foi implantado nesse primeiro deploy era o esqueleto dos seis contratos, com as ligações (commit `2e179bb`); o código de verdade veio nos commits seguintes.
 
 ## Comandos do Caatinga usados
 
@@ -46,7 +46,7 @@ Ponto de partida: `ctg init contempla --minimal` (o scaffold mínimo, sem fronte
 | `ctg rollback beacon --to` | volta do sorteador, com o endereço lido do histórico por `jq` | [`evidencias/versoes/11-rollback-beacon.log`](evidencias/versoes/11-rollback-beacon.log) |
 | `ctg generate beacon` | bindings de novo em dia depois do rollback | [`evidencias/versoes/15-wire-e-smoke-verdes.log`](evidencias/versoes/15-wire-e-smoke-verdes.log) |
 | `ctg inspect beacon` | contrato do registro respondendo na rede, com o hash local conferido | [`evidencias/versoes/15-wire-e-smoke-verdes.log`](evidencias/versoes/15-wire-e-smoke-verdes.log) |
-| `ctg regression --skip-deploy` | build, smoke e status depois do ciclo de versões, sem reimplantar | [`evidencias/versoes/16-regression.log`](evidencias/versoes/16-regression.log) |
+| `ctg regression --skip-deploy` | build e smoke depois do ciclo de versões, sem reimplantar | [`evidencias/versoes/16-regression.log`](evidencias/versoes/16-regression.log) |
 | `ctg ci run`, `ctg regression` e `ctg status --strict` | no GitHub Actions, contra o grafo implantado, com identidade descartável | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 
 ## Comandos não usados, e por quê

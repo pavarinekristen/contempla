@@ -51,3 +51,25 @@ fn revoked_store_is_not_accredited_and_accredit_is_repeatable() {
     assert!(!registry.is_accredited(&store));
     assert_eq!(registry.category_of(&store), None);
 }
+
+#[test]
+fn a_revoked_store_does_not_come_back_by_a_repeated_accredit() {
+    // O `ctg wire` credencia a loja da demonstração a cada execução; um descredenciamento não
+    // pode ser desfeito sem querer por ele. Só `reinstate`, de propósito.
+    let env = Env::default();
+    env.mock_all_auths();
+    let admin = Address::generate(&env);
+    let id = env.register(crate::Registry, (admin.clone(),));
+    let r = crate::RegistryClient::new(&env, &id);
+    let loja = Address::generate(&env);
+    r.accredit(&loja, &soroban_sdk::symbol_short!("veiculo"));
+    r.accredit(&loja, &soroban_sdk::symbol_short!("veiculo"));
+    assert!(r.is_accredited(&loja));
+    r.revoke(&loja);
+    assert!(!r.is_accredited(&loja));
+    assert_eq!(r.try_accredit(&loja, &soroban_sdk::symbol_short!("veiculo")), Err(Ok(crate::RegistryError::Revoked)));
+    assert!(!r.is_accredited(&loja));
+    r.reinstate(&loja, &soroban_sdk::symbol_short!("veiculo"));
+    assert!(r.is_accredited(&loja));
+    r.accredit(&loja, &soroban_sdk::symbol_short!("veiculo"));
+}

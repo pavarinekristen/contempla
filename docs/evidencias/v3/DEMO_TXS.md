@@ -1,6 +1,6 @@
 # Transações da demonstração na testnet
 
-Geradas pelo `bash scripts/demo.sh` em 2026-12-08T05:25:33Z (UTC), rodado no bash 3.2.57(2)-release (a versão do macOS), só com `ctg invoke` e `ctg read`, no grafo abaixo (o da tag `v3.0.0`). Saída completa em [`evidencias/demo/demo.log`](evidencias/demo/demo.log). Cada linha leva à transação no stellar.expert.
+Geradas pelo `bash scripts/demo.sh` em 2026-12-08T05:25:33Z (UTC), rodado no bash 3.2.57(2)-release (a versão do macOS), só com `ctg invoke` e `ctg read`, no grafo abaixo (o da tag `v3.0.0`). Saída completa em [`evidencias/demo/demo.log`](demo/demo.log). Cada linha leva à transação no stellar.expert.
 
 ## O grafo
 

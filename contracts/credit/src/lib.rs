@@ -195,31 +195,21 @@ impl Credit {
         Ok(())
     }
 
-    /// Cancela uma carta congelada (o titular terminou o grupo inadimplente). Do saldo, até
-    /// `refund` é pago ao titular (o grupo calcula: o que ele pôs no fundo comum menos o que
-    /// gastou); o resto sai da reserva e volta ao fundo comum livre. A carta fica sem saldo,
-    /// congelada. Só o grupo. Devolve o valor que voltou ao fundo (0 se já não havia saldo).
-    pub fn cancel(env: Env, holder: Address, refund: i128) -> Result<i128, CreditError> {
+    /// Cancela uma carta congelada (o titular terminou o grupo inadimplente): o saldo sai da
+    /// reserva e volta ao fundo comum livre, e a carta fica sem saldo, congelada. O que o
+    /// titular tem a receber, o grupo trata no acerto. Só o grupo. Devolve o valor liberado
+    /// (0 se já não havia saldo).
+    pub fn cancel(env: Env, holder: Address) -> Result<i128, CreditError> {
         group(&env)?.require_auth();
-        if refund < 0 {
-            return Err(CreditError::InvalidAmount);
-        }
         let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
         if !l.frozen {
             return Err(CreditError::NotFrozen);
         }
-        let remaining = l.value - l.spent;
-        let refunded = refund.min(remaining);
-        let released = remaining - refunded;
-        l.spent += refunded;
+        let released = l.value - l.spent;
         l.value = l.spent;
         save(&env, &holder, &l);
-        let vault = VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap());
-        if refunded > 0 {
-            vault.pay_seller(&holder, &refunded);
-        }
         if released > 0 {
-            vault.release(&holder, &released);
+            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).release(&holder, &released);
         }
         Cancelled { holder, released }.publish(&env);
         Ok(released)

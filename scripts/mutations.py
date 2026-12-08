@@ -117,8 +117,17 @@ MUTATIONS = [
     ("contemplado que não pagou tudo, sem marcação, fica com a carta depois da carência", "group",
      "            info.defaulted = true;\n            save_member(&env, &member, &info);\n            credit(&env).freeze(&member);\n            Defaulted { member: member.clone(), letter_frozen: true }.publish(&env);\n        }\n",
      "            return Err(GroupError::NothingToCancel);\n        }\n"),
-    ("carta cancelada não devolve ao titular o que ele pôs no fundo comum", "group",
-     "        let refund = (info.contributed - spent).max(0);\n", "        let refund = (spent - spent).max(0);\n"),
+    ("contemplado inadimplente perde o que pôs no fundo comum", "group",
+     "        let owed = (info.contributed - spent).max(0).min(remaining);\n", "        let owed = (spent - spent).max(0).min(remaining);\n"),
+    ("faixa 2 ignora o que os contemplados inadimplentes puseram", "group",
+     "    let second = s.restitution + owed_total(env);\n", "    let second = s.restitution;\n"),
+    ("na divisão proporcional, quem já levou carta também entra", "group",
+     "    info.paid > 0 && (s.contemplated_share || !info.contemplated)\n", "    info.paid > 0\n"),
+    ("votos de antes do fechamento valem no sorteio preso", "group",
+     "        // Votos dados antes do fechamento não servem para mexer no sorteio pendente: se ele\n        // ficar preso, a saída precisa de votos dados depois, por uma maioria das cotas.\n        bump_epoch(&env);\n", ""),
+    ("o wire falha com um sorteio pendente", "group",
+     "        if get::<Address>(&env, &DataKey::Beacon) == Some(beacon.clone()) {\n            return Ok(());\n        }\n        let st = state(&env);\n        authorize_change(&env, &st)?;\n",
+     "        let st = state(&env);\n        authorize_change(&env, &st)?;\n        if get::<Address>(&env, &DataKey::Beacon) == Some(beacon.clone()) {\n            return Ok(());\n        }\n"),
     ("parcela paga sem a assinatura do membro", "group",
      "    pub fn pay(env: Env, member: Address) -> Result<(), GroupError> {\n        member.require_auth();\n",
      "    pub fn pay(env: Env, member: Address) -> Result<(), GroupError> {\n"),
@@ -181,9 +190,7 @@ MUTATIONS = [
      "    pub fn cash_out(env: Env, holder: Address) -> Result<i128, CreditError> {\n        group(&env)?.require_auth();\n",
      "    pub fn cash_out(env: Env, holder: Address) -> Result<i128, CreditError> {\n"),
     ("cancelar a carta não devolve o saldo ao fundo", "credit",
-     "            vault.release(&holder, &released);\n", ""),
-    ("cancelamento paga ao titular mais que o saldo da carta", "credit",
-     "        let refunded = refund.min(remaining);\n", "        let refunded = refund;\n"),
+     "            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).release(&holder, &released);\n", ""),
     ("carta emitida sem ser o grupo", "credit",
      "    pub fn issue(env: Env, holder: Address, value: i128) -> Result<(), CreditError> {\n        group(&env)?.require_auth();\n",
      "    pub fn issue(env: Env, holder: Address, value: i128) -> Result<(), CreditError> {\n"),
@@ -191,8 +198,11 @@ MUTATIONS = [
      "    pub fn freeze(env: Env, holder: Address) -> Result<(), CreditError> {\n        group(&env)?.require_auth();\n",
      "    pub fn freeze(env: Env, holder: Address) -> Result<(), CreditError> {\n"),
     ("carta cancelada sem ser o grupo", "credit",
-     "    pub fn cancel(env: Env, holder: Address, refund: i128) -> Result<i128, CreditError> {\n        group(&env)?.require_auth();\n",
-     "    pub fn cancel(env: Env, holder: Address, refund: i128) -> Result<i128, CreditError> {\n"),
+     "    pub fn cancel(env: Env, holder: Address) -> Result<i128, CreditError> {\n        group(&env)?.require_auth();\n",
+     "    pub fn cancel(env: Env, holder: Address) -> Result<i128, CreditError> {\n"),
+    # Cadastro
+    ("loja descredenciada volta por um accredit repetido (o wire)", "registry",
+     "        if env.storage().persistent().has(&DataKey::Revoked(store.clone())) {\n            return Err(RegistryError::Revoked);\n        }\n", ""),
     # Sorteador
     ("sorteador não valida o ponto antes do pareamento", "beacon",
      "        if !is_valid_g1(&env, &raw) {\n            return Err(BeaconError::MalformedPoint);\n        }\n", ""),
@@ -259,7 +269,7 @@ def main() -> int:
             holes += 1
         else:
             print(f"✓ {desc} ({contract}): pego por {', '.join(failed)}")
-    clean = all(run_tests(c)[0] for c in ("group", "vault", "credit", "beacon"))
+    clean = all(run_tests(c)[0] for c in ("group", "vault", "credit", "beacon", "registry"))
     print(f"{len(MUTATIONS)} mutações, {len(MUTATIONS) - holes} pegas; código restaurado, testes {'passando' if clean else 'FALHANDO'}")
     return 1 if holes or not clean else 0
 

@@ -190,8 +190,12 @@ pub struct VoteSet {
 ///    da carta, limitado ao que ele pôs no fundo comum (art. 31);
 /// 2. quem nunca foi contemplado e não pagou tudo recebe de volta o que pôs no fundo comum
 ///    (art. 30), em proporção, até `restitution` no total;
+///    Os contemplados que deixaram de pagar entram nesta faixa quando a carta deles é
+///    cancelada (o que puseram menos o que gastaram), antes ou depois do acerto: `restitution`
+///    é só a parte dos nunca contemplados, e a soma cresce com as cartas canceladas;
 /// 3. o resto, em partes iguais entre os `paid_up` que pagaram tudo ou, se ninguém pagou tudo,
-///    na proporção das parcelas pagas (`installments` no total).
+///    na proporção das parcelas pagas (`installments` no total) pelos nunca contemplados, ou
+///    por todos (`contemplated_share`) se nenhum dos nunca contemplados pagou nada.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Settlement {
@@ -200,6 +204,7 @@ pub struct Settlement {
     pub restitution: i128,
     pub paid_up: u32,
     pub installments: u32,
+    pub contemplated_share: bool,
 }
 
 /// A carta de crédito, como o contrato `credit` a guarda.
@@ -235,6 +240,10 @@ enum DataKey {
     /// Quanto da sobra cada membro já resgatou, e o total resgatado.
     Claimed(Address),
     TotalClaimed,
+    /// O que um contemplado que deixou de pagar recebe na faixa 2 (o que pôs no fundo comum
+    /// menos o que gastou), fixado quando a carta dele é cancelada, e a soma de todos.
+    Owed(Address),
+    OwedTotal,
 }
 
 #[contractclient(name = "VaultClient")]
@@ -256,7 +265,7 @@ pub trait CreditInterface {
     fn issue(env: Env, holder: Address, value: i128);
     fn freeze(env: Env, holder: Address);
     fn unfreeze(env: Env, holder: Address);
-    fn cancel(env: Env, holder: Address, refund: i128) -> i128;
+    fn cancel(env: Env, holder: Address) -> i128;
     fn cash_out(env: Env, holder: Address) -> i128;
     fn letter(env: Env, holder: Address) -> Option<Letter>;
 }
@@ -423,10 +432,10 @@ pub struct ShareClaimed {
 pub struct LetterCancelled {
     #[topic]
     pub member: Address,
-    /// Devolvido ao titular: o que ele pôs no fundo comum menos o que gastou da carta.
-    pub refunded: i128,
-    /// O resto do saldo, que entrou na sobra.
+    /// O saldo da carta, que entrou na sobra.
     pub released: i128,
+    /// O que ele passa a ter na faixa 2 do acerto: o que pôs no fundo comum menos o que gastou.
+    pub owed: i128,
 }
 
 #[contract]
@@ -588,41 +597,62 @@ fn pending(p: &Params, info: &MemberInfo) -> bool {
     paid_all(p, info) && !info.contemplated
 }
 
-/// Nunca foi contemplado e não pagou tudo: faixa 2 do acerto, o que pôs no fundo comum (art.
-/// 30).
-fn restitution_of(p: &Params, info: &MemberInfo) -> i128 {
-    if info.contemplated || paid_all(p, info) {
+fn owed(env: &Env, m: &Address) -> i128 {
+    env.storage().persistent().get(&DataKey::Owed(m.clone())).unwrap_or(0)
+}
+
+fn owed_total(env: &Env) -> i128 {
+    get(env, &DataKey::OwedTotal).unwrap_or(0)
+}
+
+/// Faixa 2 do acerto (art. 30): quem nunca foi contemplado e não pagou tudo recebe o que pôs
+/// no fundo comum; o contemplado que deixou de pagar, o que pôs menos o que gastou, fixado no
+/// cancelamento da carta dele.
+fn restitution_of(env: &Env, p: &Params, m: &Address, info: &MemberInfo) -> i128 {
+    if paid_all(p, info) {
         0
+    } else if info.contemplated {
+        owed(env, m)
     } else {
         info.contributed
     }
 }
 
+/// Entra na divisão proporcional da faixa 3 (quando ninguém pagou tudo)?
+fn shares_pro_rata(s: &Settlement, info: &MemberInfo) -> bool {
+    info.paid > 0 && (s.contemplated_share || !info.contemplated)
+}
+
 /// Tem alguma parte na sobra?
-fn has_share(p: &Params, s: &Settlement, info: &MemberInfo) -> bool {
-    pending(p, info) || restitution_of(p, info) > 0 || if s.paid_up > 0 { paid_all(p, info) } else { info.paid > 0 }
+fn has_share(env: &Env, p: &Params, s: &Settlement, m: &Address, info: &MemberInfo) -> bool {
+    pending(p, info)
+        || restitution_of(env, p, m, info) > 0
+        || if s.paid_up > 0 { paid_all(p, info) } else { shares_pro_rata(s, info) }
 }
 
 /// Quanto cabe ao membro de uma sobra que já somou `cumulative` (o que está no cofre mais o
 /// que já foi resgatado), somando as três faixas. Cresce com `cumulative`, e a soma de todos
 /// nunca passa dele.
-fn entitled(p: &Params, s: &Settlement, info: &MemberInfo, cumulative: i128) -> i128 {
+fn entitled(env: &Env, p: &Params, s: &Settlement, m: &Address, info: &MemberInfo, cumulative: i128) -> i128 {
     let mut total = 0;
     let first = s.refund * s.pending as i128;
     if s.pending > 0 && pending(p, info) {
         total += s.refund.min(cumulative / s.pending as i128);
     }
+    // A faixa 2 cresce com as cartas canceladas depois do acerto; como cada cancelamento põe
+    // na sobra pelo menos o que acrescenta à faixa, a parte de ninguém diminui.
+    let second = s.restitution + owed_total(env);
     let after_first = (cumulative - first).max(0);
-    let r = restitution_of(p, info);
-    if r > 0 && s.restitution > 0 {
-        total += after_first.min(s.restitution) * r / s.restitution;
+    let r = restitution_of(env, p, m, info);
+    if r > 0 && second > 0 {
+        total += after_first.min(second) * r / second;
     }
-    let rest = (after_first - s.restitution).max(0);
+    let rest = (after_first - second).max(0);
     if s.paid_up > 0 {
         if paid_all(p, info) {
             total += rest / s.paid_up as i128;
         }
-    } else if s.installments > 0 {
+    } else if s.installments > 0 && shares_pro_rata(s, info) {
         total += rest * info.paid as i128 / s.installments as i128;
     }
     total
@@ -643,12 +673,12 @@ fn claimable(env: &Env, m: &Address) -> i128 {
         return 0;
     };
     let p = params(env);
-    if !has_share(&p, &s, &info) {
+    if !has_share(env, &p, &s, m, &info) {
         return 0;
     }
     let total_claimed: i128 = get(env, &DataKey::TotalClaimed).unwrap_or(0);
     let cumulative = vault(env).settleable() + total_claimed;
-    entitled(&p, &s, &info, cumulative) - claimed(env, m)
+    entitled(env, &p, &s, m, &info, cumulative) - claimed(env, m)
 }
 
 /// Escolhe um índice em 0..n (n > 0) a partir do número aleatório da rodada, sem viés de
@@ -777,11 +807,13 @@ impl Group {
     /// os passos). Bloqueado enquanto uma assembleia espera a rodada do sorteio, salvo se a
     /// rodada não foi entregue em DRAW_TIMEOUT_SECS; aí qualquer um executa a troca aprovada.
     pub fn set_beacon(env: Env, beacon: Address) -> Result<(), GroupError> {
-        let st = state(&env);
-        authorize_change(&env, &st)?;
+        // O mesmo sorteador de novo não muda nada, em qualquer fase: o `ctg wire` roda a
+        // qualquer hora, inclusive com um sorteio pendente.
         if get::<Address>(&env, &DataKey::Beacon) == Some(beacon.clone()) {
             return Ok(());
         }
+        let st = state(&env);
+        authorize_change(&env, &st)?;
         if !opened(&env) {
             bump_epoch(&env);
         } else {
@@ -996,6 +1028,9 @@ impl Group {
         st.phase = Phase::Drawing(round, beacon.clone());
         st.closed_at = now;
         set(&env, &DataKey::State, &st);
+        // Votos dados antes do fechamento não servem para mexer no sorteio pendente: se ele
+        // ficar preso, a saída precisa de votos dados depois, por uma maioria das cotas.
+        bump_epoch(&env);
         AssemblyClosed { assembly: st.assembly, round, beacon }.publish(&env);
         Ok(round)
     }
@@ -1144,10 +1179,10 @@ impl Group {
     }
 
     /// Depois da carência, cancela a carta de um contemplado que não pagou todas as parcelas
-    /// (marcando-o inadimplente, se ninguém tinha marcado). Do saldo da carta, ele recebe de
-    /// volta o que pôs no fundo comum menos o que já gastou; o resto sai da reserva e entra na
-    /// sobra, dividida no acerto (antes ou depois dele: a parte de cada um acompanha). Qualquer
-    /// um chama. Devolve o valor que entrou na sobra.
+    /// (marcando-o inadimplente, se ninguém tinha marcado). O saldo inteiro sai da reserva e
+    /// entra na sobra (antes ou depois do acerto: a parte de cada um acompanha), e ele passa a
+    /// ter, na faixa 2 do acerto, o que pôs no fundo comum menos o que já gastou. Qualquer um
+    /// chama. Devolve o valor que entrou na sobra.
     pub fn cancel_letter(env: Env, member: Address) -> Result<i128, GroupError> {
         let st = state(&env);
         if !grace_over(&env, &st) {
@@ -1171,11 +1206,16 @@ impl Group {
             Some(l) if l.frozen && l.value > l.spent => (l.spent, l.value - l.spent),
             _ => return Err(GroupError::NothingToCancel),
         };
-        // Ele recebe de volta o que pôs no fundo comum menos o que já gastou da carta (como
-        // quem nunca foi contemplado recebe o que pôs); só o resto do saldo vai para a sobra.
-        let refund = (info.contributed - spent).max(0);
-        let released = credit(&env).cancel(&member, &refund);
-        LetterCancelled { member, refunded: remaining - released, released }.publish(&env);
+        // O saldo inteiro vai para a sobra. Ele passa a ter, na faixa 2 do acerto, o que pôs no
+        // fundo comum menos o que já gastou da carta: depois de quem pagou tudo e ficou sem
+        // carta, junto com quem nunca foi contemplado e deixou de pagar.
+        let released = credit(&env).cancel(&member);
+        let owed = (info.contributed - spent).max(0).min(remaining);
+        if owed > 0 {
+            set_persistent(&env, &DataKey::Owed(member.clone()), &owed);
+            set(&env, &DataKey::OwedTotal, &(owed_total(&env) + owed));
+        }
+        LetterCancelled { member, released, owed }.publish(&env);
         Ok(released)
     }
 
@@ -1202,7 +1242,9 @@ impl Group {
             restitution: 0,
             paid_up: 0,
             installments: 0,
+            contemplated_share: false,
         };
+        let mut all_installments: u32 = 0;
         for m in members(&env).iter() {
             let info = member(&env, &m).unwrap_or_default();
             if paid_all(&p, &info) {
@@ -1211,11 +1253,22 @@ impl Group {
             if pending(&p, &info) {
                 s.pending += 1;
             }
-            s.restitution += restitution_of(&p, &info);
-            s.installments += info.paid;
+            if !info.contemplated && !paid_all(&p, &info) {
+                s.restitution += info.contributed;
+            }
+            if !info.contemplated {
+                s.installments += info.paid;
+            }
+            all_installments += info.paid;
         }
-        if s.installments == 0 {
+        if all_installments == 0 {
             return Err(GroupError::NothingToSettle);
+        }
+        if s.paid_up == 0 && s.installments == 0 {
+            // Ninguém pagou tudo e os nunca contemplados não pagaram nada: a faixa 3 vai, na
+            // proporção das parcelas, para todos.
+            s.installments = all_installments;
+            s.contemplated_share = true;
         }
         set(&env, &DataKey::Settlement, &s);
         st.phase = Phase::Settled;
@@ -1260,7 +1313,7 @@ impl Group {
         }
         let s: Settlement = get(&env, &DataKey::Settlement).unwrap();
         let info = self::member(&env, &member).unwrap();
-        if !has_share(&params(&env), &s, &info) {
+        if !has_share(&env, &params(&env), &s, &member, &info) {
             return Err(GroupError::NotPaid);
         }
         let amount = claimable(&env, &member);
