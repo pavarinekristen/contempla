@@ -1,0 +1,9 @@
+# WASM compilado igual ao registrado e ao que a testnet executa   (2026-12-08T06:41:17Z)
+$ bash scripts/check-wasm.sh
+✓ brl  5b3a8b4fb0ac5670857767cf51055c66725149b1eefc96f0ad72141e4f200179  igual ao registrado e ao código on-chain (CBQ4ZITGVNEFX4IIWEJA3Y3XHMBUJM7LTW3BLTHX7IILGFQZ6KR65V5K)
+✓ registry  9df0e5a0cbd13e1b0ffd57acdc74c7cb5997d1c5323c5fbc5732d10bd0122480  igual ao registrado e ao código on-chain (CBKGMOIJK6GWHIKWOYNLZR3LZP5IWITTGAPRY6EGKIZVZMAI72VKNAEM)
+✓ beacon  c40e44f3ad656d3fe87781585d04bb03dfcb991fe083e6cdb99fd833daa19439  igual ao registrado e ao código on-chain (CCNDNRRV2TCU5BTGOI4CVSBGBPT4V7OV5WPBZEHSNL5LI6RIA3VP35SD)
+✓ vault  cefe7b776a951e0acb78a70caa114c8435264da82ebf43eac865a20a64cb6b83  igual ao registrado e ao código on-chain (CAKQQ3LA3HSSCV473DBSKC6DPSJVNYR7VEIDTE3G7VP2J6JUNEB7EMXO)
+✓ credit  52628b648278b961debdbe405ea774641021a41d8cf6b0d85cf3f6714b689ead  igual ao registrado e ao código on-chain (CBCBOILJ6HVOGGCDIIJ5MSKUC7C7WA3EW6AVYFJGHNGMHULSAWDZUQDR)
+✓ group  e3f5aa0ced3cc3295c0fb20b4cc0571919fb39d2176e3c9f8cfa63333e2c500c  igual ao registrado e ao código on-chain (CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL)
+exit=0

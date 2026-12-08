@@ -289,10 +289,15 @@ export interface MemberInfo {
  * da carta, limitado ao que ele pôs no fundo comum (art. 31);
  * 2. quem nunca foi contemplado e não pagou tudo recebe de volta o que pôs no fundo comum
  * (art. 30), em proporção, até `restitution` no total;
+ * Os contemplados que deixaram de pagar entram nesta faixa quando a carta deles é
+ * cancelada (o que puseram menos o que gastaram), antes ou depois do acerto: `restitution`
+ * é só a parte dos nunca contemplados, e a soma cresce com as cartas canceladas;
  * 3. o resto, em partes iguais entre os `paid_up` que pagaram tudo ou, se ninguém pagou tudo,
- * na proporção das parcelas pagas (`installments` no total).
+ * na proporção das parcelas pagas (`installments` no total) pelos nunca contemplados, ou
+ * por todos (`contemplated_share`) se nenhum dos nunca contemplados pagou nada.
  */
 export interface Settlement {
+  contemplated_share: boolean;
   installments: number;
   paid_up: number;
   pending: number;
@@ -428,13 +433,13 @@ export interface LetterCancelledEvent {
   data: {
     member: string;
     /**
-     * Devolvido ao titular: o que ele pôs no fundo comum menos o que gastou da carta.
-     */
-    refunded?: bigint;
-    /**
-     * O resto do saldo, que entrou na sobra.
+     * O saldo da carta, que entrou na sobra.
      */
     released?: bigint;
+    /**
+     * O que ele passa a ter na faixa 2 do acerto: o que pôs no fundo comum menos o que gastou.
+     */
+    owed?: bigint;
   };
 }
 
