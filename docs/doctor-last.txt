@@ -1,8 +1,10 @@
-$ npx ctg doctor   # 2026-12-07T21:01:04Z, última execução
+$ npx ctg doctor   # 2026-12-08T01:49:15Z, última execução, depois do ciclo de versões do grafo v2
 ℹ Caatinga Doctor
 
 ℹ ✓ Node.js 22.23.5
 ℹ ✓ Stellar CLI 28.0.0
+ℹ ✓ @stellar/stellar-sdk 17.5.0 (1 warning)
+ℹ   ! STELLAR_SDK_UNTESTED_VERSION: @stellar/stellar-sdk 17.5.0 is newer than the last-tested 16.0.1; binding output may differ.
 ℹ ✓ rustc 1.100.1 (20ddd0171 2026-11-25)
 ℹ ✓ wasm32v1-none target installed
 ℹ ✓ Project dependencies installed
@@ -14,12 +16,12 @@ $ npx ctg doctor   # 2026-12-07T21:01:04Z, última execução
 ℹ Network: testnet (flag)
 
 ℹ Deploy coverage (testnet):
-ℹ ✓ brl — CAEGKRF3BKFKZBCZGTSFHMOEKRQTLXEXZMX2K63GVI2OZ6MCOTITOCMB
-ℹ ✓ registry — CCVOKW2G2CHNN2ISIX7QJUXDEQPE3TSZHFQUR7L2CZFKSCOSYHWBELYB
-ℹ ✓ beacon — CDMFATIOBBPRBNDLSBBSIPNNIHXE3PFBQ7W6CCQ47T3PNCZJTTFPCIP5
-ℹ ✓ vault — CATOKAGW3XB4PK4H7NJQH4AVF56PYXOK34LKNPUMMXHOTN2JUWRWV5YP
-ℹ ✓ credit — CDJAGVCGESDSLQSWMQ5NVNJ4K66VQCJGKIBY6H7VEOS6WD5FQTDK2UVI
-ℹ ✓ group — CDYTW4TR3YO435LU3R2FIVKKY6UCTSHJ2BJP6QLEGDP5TY7PCXJKBNRA
+ℹ ✓ brl — CBTP2TAPOV4X6BYRUCAQSPTZCLRYINFF3DFZSST2UT2ZIXZYHC45AGEC
+ℹ ✓ registry — CBO4CDSSVD6ASKXUFSIO5ZHUFMZWXG3JOI6N5HYCSFCQRLEMKHBVIYLF
+ℹ ✓ beacon — CC2FZXQ3MWSCMO7F4OYG7RSJ5RTP5DDCGFT2KP5JILIDGQ4KTEO645WS
+ℹ ✓ vault — CAU6D37HPG6YQMHVQQOCNYUC7W23UMKFVPKTKEMQDMMYMFA57IDB77SR
+ℹ ✓ credit — CC37ML4JRXEVKOBEVVZ267RYIHWO7NHAUWIN44KVN7AHVCPHZJJY7Y36
+ℹ ✓ group — CC35V2E42XERMWQIGAIPJGIU3CQQ2OT3QY53M7DS47BACD4QVKWNX4XT
 
 ℹ Bindings (testnet):
 ℹ ✓ brl — bindings fresh
@@ -37,6 +39,7 @@ $ npx ctg doctor   # 2026-12-07T21:01:04Z, última execução
 
 ℹ Version matrix (minimum):
 ℹ   Stellar CLI: >= 23 (28 recommended)
+ℹ   @stellar/stellar-sdk: >= 13
 ℹ   soroban-sdk (from contract Cargo.toml):
 ℹ     brl: (not found in contracts/brl/Cargo.toml)
 ℹ     registry: (not found in contracts/registry/Cargo.toml)
@@ -48,4 +51,3 @@ $ npx ctg doctor   # 2026-12-07T21:01:04Z, última execução
 ℹ Status: ready
 ℹ Production checklist: docs/production-readiness.md
 ℹ Known networks: testnet, mainnet
-exit=0
