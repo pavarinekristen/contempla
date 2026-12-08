@@ -7,10 +7,11 @@
 //!   art. 27);
 //! - lances: o dinheiro dos lances da assembleia em andamento, devolvido a quem perde.
 //!
-//! Só o grupo deposita e mexe nos lances; só a carta de crédito, com a assinatura do grupo,
-//! reserva valor, e só ela paga a loja, até o reservado. tBRL mandado direto para o endereço
-//! do cofre não entra em balde nenhum. O cofre não tem função de atualização: o código que
-//! guarda o dinheiro não muda depois do deploy.
+//! Só o grupo deposita, mexe nos lances e faz o acerto final; só a carta de crédito, com a
+//! assinatura do grupo, reserva valor, e só ela paga a loja (até o reservado) ou devolve a
+//! reserva de uma carta congelada. tBRL mandado direto para o endereço do cofre não entra em
+//! balde nenhum. O cofre não tem função de atualização: o código que guarda o dinheiro não
+//! muda depois do deploy.
 
 use soroban_sdk::{contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env};
 
@@ -26,7 +27,7 @@ pub enum VaultError {
     AlreadySet = 1,
     /// O cofre ainda não foi ligado (falta o `ctg wire`).
     NotWired = 2,
-    /// A reserva tem de ser exatamente o valor da carta.
+    /// A reserva tem de ser maior que zero e no máximo o valor da carta.
     WrongValue = 3,
     /// O fundo comum livre não cobre a carta (Lei 11.795/2008, art. 23).
     InsufficientCommon = 4,
@@ -74,6 +75,20 @@ pub struct Deposited {
 pub struct Reserved {
     #[topic]
     pub holder: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct Released {
+    #[topic]
+    pub holder: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct Settled {
+    #[topic]
+    pub member: Address,
     pub amount: i128,
 }
 
@@ -214,14 +229,15 @@ impl Vault {
         Ok(amount)
     }
 
-    /// Reserva o valor de uma carta no fundo comum. Exige duas assinaturas: a da carta, que
-    /// chama, e a do grupo, que a autorizou antes de pedir a emissão da carta
-    /// (`authorize_as_current_contract`). Só reserva o que o fundo comum livre cobre.
+    /// Reserva no fundo comum o valor de uma carta (na emissão) ou o que resta dela (quando a
+    /// carta é descongelada). Exige duas assinaturas: a da carta, que chama, e a do grupo, que
+    /// autorizou antes (`authorize_as_current_contract`). Nunca mais que o valor da carta, e só
+    /// o que o fundo comum livre cobre.
     pub fn reserve(env: Env, holder: Address, amount: i128) -> Result<(), VaultError> {
         credit(&env)?.require_auth();
         group(&env)?.require_auth();
         let value: i128 = get(&env, &DataKey::CreditValue).unwrap();
-        if amount != value {
+        if amount <= 0 || amount > value {
             return Err(VaultError::WrongValue);
         }
         let mut b = buckets(&env);
@@ -248,6 +264,46 @@ impl Vault {
         token(&env).transfer(&env.current_contract_address(), &store, &amount);
         PaidSeller { store, amount }.publish(&env);
         Ok(())
+    }
+
+    /// Devolve ao fundo comum livre o que estava reservado para uma carta congelada. Só a
+    /// carta chama (no congelamento, que só o grupo pede), e só até o reservado.
+    pub fn release(env: Env, holder: Address, amount: i128) -> Result<(), VaultError> {
+        credit(&env)?.require_auth();
+        positive(amount)?;
+        let mut b = buckets(&env);
+        if amount > b.reserved {
+            return Err(VaultError::OverReserved);
+        }
+        b.reserved -= amount;
+        save(&env, &b);
+        Released { holder, amount }.publish(&env);
+        Ok(())
+    }
+
+    /// Acerto final do grupo encerrado (Lei 11.795/2008, art. 32): paga a um membro a parte
+    /// dele da sobra, primeiro do fundo de reserva e depois do fundo comum livre. Só o grupo
+    /// chama; o que já está reservado para cartas, e a taxa, ficam fora.
+    pub fn settle_to(env: Env, member: Address, amount: i128) -> Result<(), VaultError> {
+        group(&env)?.require_auth();
+        positive(amount)?;
+        let mut b = buckets(&env);
+        if amount > b.reserve_fund + (b.common - b.reserved) {
+            return Err(VaultError::InsufficientCommon);
+        }
+        let from_reserve = amount.min(b.reserve_fund);
+        b.reserve_fund -= from_reserve;
+        b.common -= amount - from_reserve;
+        save(&env, &b);
+        token(&env).transfer(&env.current_contract_address(), &member, &amount);
+        Settled { member, amount }.publish(&env);
+        Ok(())
+    }
+
+    /// O que o acerto final pode dividir: o fundo de reserva mais o fundo comum livre.
+    pub fn settleable(env: Env) -> i128 {
+        let b = buckets(&env);
+        b.reserve_fund + (b.common - b.reserved)
     }
 
     /// Repassa a taxa de administração. Só o admin, e só o balde da taxa.

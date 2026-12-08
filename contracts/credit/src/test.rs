@@ -169,27 +169,45 @@ fn redeem_up_to_the_letter_value() {
 }
 
 #[test]
-fn frozen_letter_cannot_be_redeemed_and_used_letter_cannot_be_frozen() {
+fn freezing_releases_what_is_left_even_of_a_used_letter_and_unfreezing_reserves_it_again() {
     let t = setup();
     let ana = Address::generate(&t.env);
-    let bruno = Address::generate(&t.env);
     t.issue(&ana);
-    t.issue(&bruno);
     t.env.mock_all_auths();
+    t.credit.redeem(&ana, &t.loja, &300);
+    assert_eq!(t.vault.buckets().reserved, CARTA - 300);
+    // Usada em parte, a carta ainda congela; os 700 que restavam voltam ao fundo livre.
     t.credit.freeze(&ana);
+    assert!(t.credit.letter(&ana).unwrap().frozen);
+    assert_eq!(t.vault.buckets().reserved, 0);
     assert_eq!(t.credit.try_redeem(&ana, &t.loja, &1), Err(Ok(CreditError::Frozen)));
+    t.credit.freeze(&ana); // de novo: nada muda
+    assert_eq!(t.vault.buckets().reserved, 0);
+    // Descongelada (o grupo assina também a reserva no cofre), os 700 são reservados de novo.
+    t.env.mock_all_auths_allowing_non_root_auth();
     t.credit.unfreeze(&ana);
-    t.credit.redeem(&ana, &t.loja, &1);
-    t.credit.redeem(&bruno, &t.loja, &1);
-    assert_eq!(t.credit.try_freeze(&bruno), Err(Ok(CreditError::LetterInUse)));
+    assert!(!t.credit.letter(&ana).unwrap().frozen);
+    assert_eq!(t.vault.buckets().reserved, CARTA - 300);
+    t.credit.redeem(&ana, &t.loja, &700);
+    assert_eq!(t.brl.balance(&t.loja), CARTA);
     assert_eq!(t.credit.try_freeze(&Address::generate(&t.env)), Err(Ok(CreditError::NoLetter)));
 }
 
 #[test]
-fn set_group_is_idempotent_and_set_once() {
+fn set_group_is_idempotent_set_once_and_only_by_the_admin() {
     let t = setup();
     t.env.mock_all_auths();
     t.credit.set_group(&t.group);
     assert!(t.credit.is_wired(&t.group));
     assert_eq!(t.credit.try_set_group(&Address::generate(&t.env)), Err(Ok(CreditError::AlreadySet)));
+    // Numa carta nova, sem ligação: quem não é o admin não liga.
+    let golpe = Address::generate(&t.env);
+    let fresh = t.env.register(Credit, (Address::generate(&t.env), t.vault.address.clone(), t.vault.address.clone()));
+    let c = CreditClient::new(&t.env, &fresh);
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &fresh, fn_name: "set_group", args: (&golpe,).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(c.try_set_group(&golpe).is_err());
+    assert!(!c.is_wired(&golpe));
 }

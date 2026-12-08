@@ -1,0 +1,25 @@
+✓ grupo não autoriza a reserva no cofre (sem authorize_as_current_contract) (group): pego por beacon_swap_applies_to_the_next_assemblies, assembly_contemplates_one_by_draw_and_one_by_bid_without_any_mocked_signature, default_freezes_even_a_partly_used_letter_and_releases_the_rest, defaulted_members_do_not_vote_and_do_not_count, full_group_ends_with_every_member_contemplated_and_the_money_conserved, late_payment_regularizes_and_unfreezes_the_letter, losing_bid_is_withdrawn_only_by_its_owner_or_returned_on_the_next_bid, no_contemplation_without_funds, no_code_changes_while_a_draw_is_pending, settle_splits_the_leftover_among_members_who_paid_everything, unpaid_member_is_never_drawn_and_can_be_marked_in_default, winning_bid_prepays_the_next_installment, wrong_or_repeated_round_is_refused
+✓ voto sem finalidade (voto para sorteador vale para atualizar o grupo) (group): pego por beacon_votes_do_not_upgrade_the_group
+✓ voto não é consumido depois da atualização (group): pego por upgrade_consumes_the_votes_in_this_code
+✓ atualização permitida durante o sorteio (group): pego por no_code_changes_while_a_draw_is_pending
+✓ aprovação conta antes do início do grupo (group): pego por approvals_do_not_count_before_the_group_starts
+✓ troca de sorteador sem aprovação (group): pego por approvals_do_not_count_before_the_group_starts, set_beacon_needs_an_approved_code_and_the_votes_are_consumed
+✓ entra no grupo quem não foi convidado (group): pego por join_and_start_rules, only_the_admin_invites_and_removes_before_start
+✓ sorteio aceita quem não pagou (group): pego por unpaid_member_is_never_drawn_and_can_be_marked_in_default
+✓ contempla sem dinheiro no fundo (art. 23) (group): pego por defaulted_members_do_not_vote_and_do_not_count, no_contemplation_without_funds, unpaid_member_is_never_drawn_and_can_be_marked_in_default
+✓ acerto final inclui quem não pagou todas as parcelas (group): pego por settle_splits_the_leftover_among_members_who_paid_everything
+✓ parte da sobra paga duas vezes ao mesmo membro (group): pego por settle_splits_the_leftover_among_members_who_paid_everything
+✓ lance da assembleia em andamento pode ser retirado (group): pego por bid_rules
+✓ lance antigo não retirado se soma ao novo (group): pego por losing_bid_is_withdrawn_only_by_its_owner_or_returned_on_the_next_bid
+✓ grupo nasce com mais cotas que o teto medido (group): pego por constructor_refuses_parameters_outside_the_limits
+✓ grupo nasce com mais contemplações por assembleia que o teto medido (group): pego por constructor_refuses_parameters_outside_the_limits
+✓ parcela atrasada não tira da inadimplência (group): pego por late_payment_regularizes_and_unfreezes_the_letter
+✓ cofre reserva sem a assinatura do grupo (vault): pego por reserve_needs_both_credit_and_group
+✓ cofre reserva além do fundo comum livre (vault): pego por reserve_is_at_most_the_credit_value_and_fits_the_common_fund
+✓ cofre paga loja sem ser a carta (vault): pego por pay_seller_only_by_credit_and_up_to_reserved
+✓ carta usada sem a assinatura do titular (credit): pego por redeem_needs_the_holder_and_an_accredited_store
+✓ carta paga loja fora do cadastro (credit): pego por redeem_needs_the_holder_and_an_accredited_store
+✓ congelar não devolve a reserva ao fundo (credit): pego por freezing_releases_what_is_left_even_of_a_used_letter_and_unfreezing_reserves_it_again
+✓ sorteador aceita assinatura de outra rodada (beacon): pego por rejects_a_valid_point_that_is_not_a_signature, rejects_the_signature_of_another_round
+código restaurado, testes passando
+exit=0

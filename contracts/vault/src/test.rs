@@ -131,12 +131,13 @@ fn reserve_needs_both_credit_and_group() {
 }
 
 #[test]
-fn reserve_must_be_the_credit_value_and_fit_the_common_fund() {
+fn reserve_is_at_most_the_credit_value_and_fits_the_common_fund() {
     let t = setup();
     t.member_deposits(CARTA + 500);
     t.env.mock_all_auths();
     let h = Address::generate(&t.env);
-    assert_eq!(t.vault.try_reserve(&h, &(CARTA - 1)), Err(Ok(VaultError::WrongValue)));
+    assert_eq!(t.vault.try_reserve(&h, &(CARTA + 1)), Err(Ok(VaultError::WrongValue)));
+    assert_eq!(t.vault.try_reserve(&h, &0), Err(Ok(VaultError::WrongValue)));
     t.vault.reserve(&h, &CARTA);
     // Sobram 500 livres: uma segunda carta não cabe (Lei 11.795/2008, art. 23).
     assert_eq!(t.vault.available(), 500);
@@ -145,6 +146,48 @@ fn reserve_must_be_the_credit_value_and_fit_the_common_fund() {
     t.bid(600);
     t.env.mock_all_auths();
     assert_eq!(t.vault.try_reserve(&h, &CARTA), Err(Ok(VaultError::InsufficientCommon)));
+    // O saldo de uma carta descongelada (menos que o valor cheio) cabe nos 500 livres.
+    t.vault.reserve(&h, &500);
+    assert_eq!(t.vault.available(), 0);
+}
+
+#[test]
+fn release_only_by_credit_and_up_to_reserved() {
+    let t = setup();
+    t.member_deposits(CARTA);
+    t.env.mock_all_auths();
+    let h = Address::generate(&t.env);
+    t.vault.reserve(&h, &CARTA);
+    t.only(&t.group, "release", (&h, 400_i128).into_val(&t.env));
+    assert!(t.vault.try_release(&h, &400).is_err(), "o grupo não libera reserva");
+    t.only(&t.credit, "release", (&h, CARTA + 1).into_val(&t.env));
+    assert_eq!(t.vault.try_release(&h, &(CARTA + 1)), Err(Ok(VaultError::OverReserved)));
+    t.only(&t.credit, "release", (&h, 400_i128).into_val(&t.env));
+    t.vault.release(&h, &400);
+    let b = t.vault.buckets();
+    assert_eq!((b.common, b.reserved), (CARTA, CARTA - 400));
+    assert_eq!(t.vault.available(), 400);
+}
+
+#[test]
+fn settle_to_only_by_group_reserve_fund_first_never_the_reserved_or_the_fee() {
+    let t = setup();
+    t.member_deposits(CARTA); // 1.000 de fundo comum, 20 de reserva, 10 de taxa
+    t.env.mock_all_auths();
+    let h = Address::generate(&t.env);
+    t.vault.reserve(&h, &600);
+    assert_eq!(t.vault.settleable(), 20 + 400);
+    let m = Address::generate(&t.env);
+    t.only(&t.credit, "settle_to", (&m, 10_i128).into_val(&t.env));
+    assert!(t.vault.try_settle_to(&m, &10).is_err(), "a carta não faz o acerto");
+    t.only(&t.group, "settle_to", (&m, 421_i128).into_val(&t.env));
+    assert_eq!(t.vault.try_settle_to(&m, &421), Err(Ok(VaultError::InsufficientCommon)));
+    t.only(&t.group, "settle_to", (&m, 50_i128).into_val(&t.env));
+    t.vault.settle_to(&m, &50);
+    assert_eq!(t.brl.balance(&m), 50);
+    let b = t.vault.buckets();
+    // 20 do fundo de reserva primeiro, 30 do fundo comum livre; reservado e taxa intactos.
+    assert_eq!((b.reserve_fund, b.common, b.reserved, b.fee), (0, CARTA - 30, 600, 10));
 }
 
 #[test]

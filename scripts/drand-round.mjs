@@ -13,6 +13,8 @@
 // 0x80 indica ponto comprimido, 0x40 ponto no infinito e 0x20 que y é a maior das duas
 // raízes. Como p = 3 (mod 4), uma raiz quadrada de a é a^((p + 1) / 4). Só biblioteca padrão.
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const QUICKNET = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
 const API = `https://api.drand.sh/${QUICKNET}/public/`;
@@ -72,7 +74,17 @@ export async function fetchRound(round) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Rodado direto (e não importado): compara os caminhos de verdade, porque a URL do módulo
+// codifica espaços e acentos (%20, %C3%81) e um link simbólico muda o caminho.
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? "");
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
   const arg = process.argv[2];
   if (arg !== undefined && !/^\d+$/.test(arg)) {
     console.error("uso: node scripts/drand-round.mjs [rodada]");

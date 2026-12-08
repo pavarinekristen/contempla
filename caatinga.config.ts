@@ -27,9 +27,20 @@ const LOJA = process.env.CONTEMPLA_LOJA ?? "loja";
 
 const wasm = (name: string) => `./target/wasm32v1-none/release/${name}.wasm`;
 
+// Uma leitura para cada ligação do grafo, as do construtor e as do wire: se uma dependência
+// for reimplantada (um cofre ou cadastro novo) e o resto continuar apontando para a antiga, o
+// smoke fica vermelho. O group.is_wired também confere que o cofre tem a mesma moeda e o
+// mesmo valor de carta do grupo.
 const reads = [
   { contract: "vault", method: "is_wired", args: { group: forRead(contractId("group")), credit: forRead(contractId("credit")) }, expect: "true" },
   { contract: "credit", method: "is_wired", args: { group: forRead(contractId("group")) }, expect: "true" },
+  { contract: "credit", method: "is_linked", args: { vault: forRead(contractId("vault")), registry: forRead(contractId("registry")) }, expect: "true" },
+  {
+    contract: "group",
+    method: "is_wired",
+    args: { token: forRead(contractId("brl")), vault: forRead(contractId("vault")), credit: forRead(contractId("credit")) },
+    expect: "true",
+  },
   { contract: "group", method: "is_beacon", args: { beacon: forRead(contractId("beacon")) }, expect: "true" },
   { contract: "registry", method: "is_accredited", args: { store: LOJA }, expect: "true" },
 ];
@@ -60,7 +71,6 @@ export default defineConfig({
     group: {
       path: "./contracts/group",
       wasm: wasm("group"),
-      buildFeatures: ["--features", "v2"],
       dependsOn: ["brl", "vault", "credit", "beacon"],
       deployArgs: {
         admin: "${source.address}",
@@ -93,7 +103,7 @@ export default defineConfig({
       ...reads,
       { contract: "brl", method: "symbol", expect: { matcher: "contains", value: "tBRL" } },
       { contract: "beacon", method: "version", expect: "1" },
-      { contract: "group", method: "version", expect: "2" },
+      { contract: "group", method: "version", expect: "1" },
     ],
   },
   networks: {

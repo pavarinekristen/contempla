@@ -4,7 +4,10 @@
 //! admin) são simuladas, e mesmo essas, nos testes de autorização, uma a uma.
 extern crate std;
 
-use crate::{Group, GroupClient, GroupError, MemberInfo, Phase, DRAW_DELAY_ROUNDS};
+use crate::{
+    Group, GroupClient, GroupError, MemberInfo, Phase, DRAW_DELAY_ROUNDS, DRAW_TIMEOUT_SECS, MAX_MEMBERS, MAX_SLOTS, PURPOSE_BEACON,
+    PURPOSE_UPGRADE,
+};
 use soroban_sdk::testutils::{
     Address as _, AuthorizedFunction, AuthorizedInvocation, Ledger as _, MockAuth, MockAuthInvoke,
 };
@@ -41,6 +44,7 @@ const PARCELA: i128 = 5_000_000_000; // 500 tBRL para o fundo comum
 const FEE_BPS: u32 = 1_000; // 10% de taxa de administração
 const RESERVE_BPS: u32 = 200; // 2% de fundo de reserva
 const TOTAL: i128 = PARCELA + PARCELA / 10 + PARCELA / 50; // 560 tBRL por parcela
+const RESERVA: i128 = PARCELA / 50; // 10 tBRL de fundo de reserva por parcela
 const PERIOD: u64 = 180;
 
 // Duas rodadas reais da quicknet (buscadas com `node scripts/drand-round.mjs <rodada>`). O
@@ -65,23 +69,26 @@ fn point_b(env: &Env) -> BytesN<96> {
 
 struct Ctx {
     env: Env,
+    admin: Address,
     m: [Address; 4], // ana, bruno, carla, davi
     loja: Address,
     brl: brl::Client<'static>,
     beacon: Address,
     vault: vault::Client<'static>,
     credit: credit::Client<'static>,
+    registry: Address,
     group: GroupClient<'static>,
 }
 
-/// Grafo completo, ligado como o `ctg wire` liga, com os 4 membros já no grupo.
+/// Grafo completo, ligado como o `ctg wire` liga, com os 4 membros convidados e no grupo:
+/// 4 cotas e 2 assembleias (2 vagas por assembleia).
 fn setup() -> Ctx {
-    setup_with(|env, args| env.register(Group, args))
+    setup_with(|env, args| env.register(Group, args), 2)
 }
 
 type Args = (Address, Address, Address, Address, i128, i128, u32, u32, u32, u32, u64);
 
-fn setup_with(register_group: impl FnOnce(&Env, Args) -> Address) -> Ctx {
+fn setup_with(register_group: impl FnOnce(&Env, Args) -> Address, assemblies: u32) -> Ctx {
     let env = Env::default();
     env.ledger().set_timestamp(START);
     env.cost_estimate().budget().reset_unlimited();
@@ -95,15 +102,17 @@ fn setup_with(register_group: impl FnOnce(&Env, Args) -> Address) -> Ctx {
     let credit_id = env.register(credit::WASM, (admin.clone(), vault_id.clone(), registry_id.clone()));
     let group_id = register_group(
         &env,
-        (admin.clone(), brl_id.clone(), vault_id.clone(), credit_id.clone(), CARTA, PARCELA, FEE_BPS, RESERVE_BPS, 4, 2, PERIOD),
+        (admin.clone(), brl_id.clone(), vault_id.clone(), credit_id.clone(), CARTA, PARCELA, FEE_BPS, RESERVE_BPS, 4, assemblies, PERIOD),
     );
     let t = Ctx {
         brl: brl::Client::new(&env, &brl_id),
         vault: vault::Client::new(&env, &vault_id),
         credit: credit::Client::new(&env, &credit_id),
         group: GroupClient::new(&env, &group_id),
+        registry: registry_id.clone(),
         beacon: beacon_id,
         env,
+        admin,
         m,
         loja,
     };
@@ -113,7 +122,8 @@ fn setup_with(register_group: impl FnOnce(&Env, Args) -> Address) -> Ctx {
     t.group.set_beacon(&t.beacon);
     registry::Client::new(&t.env, &registry_id).accredit(&t.loja, &symbol_short!("veiculo"));
     for who in t.m.iter() {
-        t.brl.mint(who, &(3 * TOTAL));
+        t.brl.mint(who, &(5 * TOTAL));
+        t.group.invite(who);
         t.group.join(who);
     }
     t.env.set_auths(&[]);
@@ -156,6 +166,18 @@ impl Ctx {
     }
 }
 
+fn wasm_hash(env: &Env, wasm: &[u8]) -> BytesN<32> {
+    env.deployer().upload_contract_wasm(wasm)
+}
+
+fn vote(t: &Ctx, who: &[usize], purpose: u32, hash: &BytesN<32>) {
+    t.as_people();
+    for &i in who {
+        t.group.approve_code(&t.m[i], &purpose, hash);
+    }
+    t.env.set_auths(&[]);
+}
+
 // ------------------------------------------------------------------ adesão e início
 
 #[test]
@@ -163,6 +185,8 @@ fn join_and_start_rules() {
     let t = setup();
     t.as_people();
     let extra = Address::generate(&t.env);
+    assert_eq!(t.group.try_join(&extra), Err(Ok(GroupError::NotInvited)), "só entra quem o admin convidou");
+    t.group.invite(&extra);
     assert_eq!(t.group.try_join(&extra), Err(Ok(GroupError::GroupFull)));
     assert_eq!(t.group.members().len(), 4);
     // Só o admin começa.
@@ -177,6 +201,73 @@ fn join_and_start_rules() {
     t.as_people();
     assert_eq!(t.group.try_join(&extra), Err(Ok(GroupError::AlreadyStarted)));
     assert_eq!(t.group.try_start(), Err(Ok(GroupError::AlreadyStarted)));
+    assert_eq!(t.group.try_remove(&t.m[0]), Err(Ok(GroupError::AlreadyStarted)));
+}
+
+#[test]
+fn only_the_admin_invites_and_removes_before_start() {
+    let t = setup();
+    let golpe = Address::generate(&t.env);
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "invite", args: (&golpe,).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.group.try_invite(&golpe).is_err());
+    assert!(!t.group.is_invited(&golpe));
+    // O admin tira quem ocupou a cota antes do início; a cota volta a ficar livre.
+    t.as_people();
+    t.group.remove(&t.m[3]);
+    assert_eq!(t.group.members().len(), 3);
+    assert_eq!(t.group.member(&t.m[3]), None);
+    assert_eq!(t.group.try_join(&t.m[3]), Err(Ok(GroupError::NotInvited)));
+    assert_eq!(t.group.try_start(), Err(Ok(GroupError::NotFull)));
+}
+
+#[test]
+fn constructor_edges_are_checked_and_a_mismatched_vault_is_refused() {
+    let t = setup();
+    assert!(t.group.is_wired(&t.brl.address, &t.vault.address, &t.credit.address));
+    let other = Address::generate(&t.env);
+    assert!(!t.group.is_wired(&other, &t.vault.address, &t.credit.address));
+    assert!(!t.group.is_wired(&t.brl.address, &t.vault.address, &other));
+    assert!(t.credit.is_linked(&t.vault.address, &t.registry));
+    assert!(!t.credit.is_linked(&t.vault.address, &other));
+    // Um cofre com outro valor de carta: toda contemplação seria recusada pelo cofre, então
+    // o grupo não aceita nascer ligado a ele.
+    let odd_vault = t.env.register(vault::WASM, (t.admin.clone(), t.brl.address.clone(), CARTA + 1));
+    let args: Args = (t.admin.clone(), t.brl.address.clone(), odd_vault, t.credit.address.clone(), CARTA, PARCELA, FEE_BPS, RESERVE_BPS, 4, 2, PERIOD);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| t.env.register(Group, args)));
+    assert!(r.is_err(), "o construtor deveria recusar o cofre com outro valor de carta");
+}
+
+#[test]
+fn constructor_refuses_parameters_outside_the_limits() {
+    // (cotas, assembleias, taxa, fundo de reserva, valor da carta, parcela, prazo)
+    type P = (u32, u32, u32, u32, i128, i128, u64);
+    let ok: P = (MAX_MEMBERS, MAX_MEMBERS / MAX_SLOTS, 9_800, 200, CARTA, PARCELA, PERIOD);
+    let bad: [(&str, P); 8] = [
+        ("cotas acima do teto", (MAX_MEMBERS + 1, MAX_MEMBERS, FEE_BPS, RESERVE_BPS, CARTA, PARCELA, PERIOD)),
+        ("contemplações por assembleia acima do teto", (4 * MAX_SLOTS + 1, 4, FEE_BPS, RESERVE_BPS, CARTA, PARCELA, PERIOD)),
+        ("nenhuma cota", (0, 1, FEE_BPS, RESERVE_BPS, CARTA, PARCELA, PERIOD)),
+        ("nenhuma assembleia", (4, 0, FEE_BPS, RESERVE_BPS, CARTA, PARCELA, PERIOD)),
+        ("taxa mais fundo de reserva acima de 100%", (4, 2, 9_801, 200, CARTA, PARCELA, PERIOD)),
+        ("carta sem valor", (4, 2, FEE_BPS, RESERVE_BPS, 0, PARCELA, PERIOD)),
+        ("parcela sem valor", (4, 2, FEE_BPS, RESERVE_BPS, CARTA, 0, PERIOD)),
+        ("prazo zero", (4, 2, FEE_BPS, RESERVE_BPS, CARTA, PARCELA, 0)),
+    ];
+    let register = |p: P| {
+        let t = setup();
+        let vault_id = t.env.register(vault::WASM, (t.admin.clone(), t.brl.address.clone(), p.4));
+        let args: Args = (t.admin.clone(), t.brl.address.clone(), vault_id, t.credit.address.clone(), p.4, p.5, p.2, p.3, p.0, p.1, p.6);
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            t.env.register(Group, args);
+        }))
+        .is_ok()
+    };
+    assert!(register(ok), "o maior grupo permitido nasce");
+    for (why, p) in bad {
+        assert!(!register(p), "o construtor deveria recusar: {why}");
+    }
 }
 
 // ------------------------------------------------------------------ parcelas
@@ -208,7 +299,7 @@ fn payment_auth_tree_is_exact() {
         )]
     );
     let b = t.vault.buckets();
-    assert_eq!((b.common, b.fee, b.reserve_fund), (PARCELA, PARCELA / 10, PARCELA / 50));
+    assert_eq!((b.common, b.fee, b.reserve_fund), (PARCELA, PARCELA / 10, RESERVA));
 }
 
 #[test]
@@ -250,22 +341,27 @@ fn assembly_contemplates_one_by_draw_and_one_by_bid_without_any_mocked_signature
     let t = setup();
     t.start();
     t.pay(&[0, 1, 2, 3]);
+    let before = [t.brl.balance(&t.m[1]), t.brl.balance(&t.m[2])];
     t.bid(1, 300 * 10_000_000);
     t.bid(2, 200 * 10_000_000);
-    let before = [t.brl.balance(&t.m[1]), t.brl.balance(&t.m[2])];
     // close_assembly e assemble rodam sem nenhuma assinatura simulada: a reserva no cofre
     // passa porque o grupo a autoriza de verdade (authorize_as_current_contract).
     let winners = t.hold(CLOSE_1, &point_a(&t.env));
     assert_eq!(winners.len(), 2);
     let won = t.contemplated();
     assert_eq!(won.len(), 2);
-    // O lance vencedor é o maior entre quem não saiu no sorteio; o outro lance volta.
+    // O lance vencedor é o maior entre quem não saiu no sorteio; o outro lance (de quem perdeu
+    // ou de quem saiu antes no sorteio) fica no cofre, em nome de quem o deu, até a retirada.
     let by_bid = if won.contains(&1) && t.info(1).prepaid > 0 { 1 } else { 2 };
     let other = if by_bid == 1 { 2 } else { 1 };
     assert!(won.contains(&by_bid));
-    if !won.contains(&other) {
-        assert_eq!(t.brl.balance(&t.m[other]), before[other - 1], "lance perdedor devolvido");
+    let left = t.vault.bid_of(&t.m[other]);
+    assert_eq!(t.vault.buckets().bids, left);
+    if left > 0 {
+        t.as_people();
+        assert_eq!(t.group.withdraw_bid(&t.m[other]), left);
     }
+    assert_eq!(t.brl.balance(&t.m[other]), before[other - 1], "lance perdedor devolvido");
     for &i in &won {
         let letter = t.credit.letter(&t.m[i]).unwrap();
         assert_eq!((letter.value, letter.spent, letter.frozen), (CARTA, 0, false));
@@ -295,7 +391,7 @@ fn unpaid_member_is_never_drawn_and_can_be_marked_in_default() {
         t.group.mark_default(&t.m[unpaid]);
         assert!(t.info(unpaid).defaulted);
         t.as_people();
-        assert_eq!(t.group.try_pay(&t.m[unpaid]), Err(Ok(GroupError::Defaulted)));
+        assert_eq!(t.group.try_bid(&t.m[unpaid], &1), Err(Ok(GroupError::Defaulted)));
     }
 }
 
@@ -312,6 +408,48 @@ fn bid_rules() {
     t.group.bid(&t.m[0], &PARCELA);
     assert_eq!(t.group.try_bid(&t.m[0], &1), Err(Ok(GroupError::BidExists)));
     assert_eq!(t.vault.bid_of(&t.m[0]), PARCELA);
+    assert_eq!(t.group.bidders(), soroban_sdk::vec![&t.env, t.m[0].clone()]);
+    // O lance da assembleia em andamento fica até ela; sem lance, nada a retirar.
+    assert_eq!(t.group.try_withdraw_bid(&t.m[0]), Err(Ok(GroupError::BidExists)));
+    assert_eq!(t.group.try_withdraw_bid(&t.m[1]), Err(Ok(GroupError::NoBidToWithdraw)));
+}
+
+#[test]
+fn losing_bid_is_withdrawn_only_by_its_owner_or_returned_on_the_next_bid() {
+    // 4 assembleias de 1 vaga: na 1ª, a vaga sai no sorteio, e os lances de Ana e Bruno
+    // perdem e ficam no cofre.
+    let t = setup_with(|env, args| env.register(Group, args), 4);
+    t.start();
+    t.pay(&[0, 1, 2, 3]);
+    let lance = 100 * 10_000_000;
+    let before = [t.brl.balance(&t.m[0]), t.brl.balance(&t.m[1])];
+    t.bid(0, lance);
+    t.bid(1, lance);
+    t.hold(CLOSE_1, &point_a(&t.env));
+    let losers: std::vec::Vec<usize> = (0..2).filter(|&i| !t.info(i).contemplated).collect();
+    assert!(!losers.is_empty());
+    assert!(t.group.bidders().is_empty());
+    let a = losers[0];
+    assert_eq!(t.vault.bid_of(&t.m[a]), lance);
+    // Só quem deu o lance o retira.
+    let golpe = Address::generate(&t.env);
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "withdraw_bid", args: (&t.m[a],).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.group.try_withdraw_bid(&t.m[a]).is_err());
+    t.as_people();
+    assert_eq!(t.group.withdraw_bid(&t.m[a]), lance);
+    assert_eq!(t.brl.balance(&t.m[a]), before[a]);
+    assert_eq!(t.group.try_withdraw_bid(&t.m[a]), Err(Ok(GroupError::NoBidToWithdraw)));
+    // Se o outro perdedor não retirar, o lance antigo volta antes do novo, na assembleia 2.
+    if losers.len() == 2 {
+        let b = losers[1];
+        t.pay(&[0, 1, 2, 3]);
+        t.bid(b, 2 * lance);
+        assert_eq!(t.vault.bid_of(&t.m[b]), 2 * lance, "o lance antigo não se soma ao novo");
+        assert_eq!(t.vault.buckets().bids, 2 * lance);
+    }
 }
 
 #[test]
@@ -332,14 +470,20 @@ fn winning_bid_prepays_the_next_installment() {
     // Na 2ª parcela ele paga só a taxa e o fundo de reserva.
     assert_eq!(before - t.brl.balance(&t.m[w]), TOTAL - PARCELA);
     assert_eq!(t.info(w).prepaid, 0);
-    // Os três lances perdedores voltaram.
+    // Os três lances perdedores continuam no cofre até cada um retirar o seu.
+    assert_eq!(t.vault.buckets().bids, 3 * PARCELA);
+    t.as_people();
+    for i in (0..4).filter(|&i| i != w) {
+        assert_eq!(t.group.withdraw_bid(&t.m[i]), PARCELA);
+    }
     assert_eq!(t.vault.buckets().bids, 0);
 }
 
 #[test]
 fn no_contemplation_without_funds() {
     // Lei 11.795/2008, art. 23: só contempla se houver recursos. Com 2 das 4 parcelas pagas,
-    // o fundo comum cobre uma carta só: o sorteio contempla e o lance, não (volta a quem deu).
+    // o fundo comum cobre uma carta só: o sorteio contempla e o lance, não (fica para quem
+    // deu retirar).
     let t = setup();
     t.start();
     t.pay(&[0, 1]);
@@ -348,9 +492,11 @@ fn no_contemplation_without_funds() {
     t.hold(CLOSE_1, &point_a(&t.env));
     assert_eq!(t.contemplated().len(), 1);
     assert_eq!(t.vault.available(), 0);
-    assert_eq!(t.vault.buckets().bids, 0);
     let loser = if t.info(0).contemplated { 1 } else { 0 };
-    assert_eq!(t.brl.balance(&t.m[loser]), 3 * TOTAL - TOTAL, "lance devolvido");
+    assert_eq!(t.vault.buckets().bids, 2 * 100 * 10_000_000, "nenhum lance entrou no fundo comum");
+    t.as_people();
+    t.group.withdraw_bid(&t.m[loser]);
+    assert_eq!(t.brl.balance(&t.m[loser]), 5 * TOTAL - TOTAL, "lance devolvido");
 }
 
 #[test]
@@ -370,24 +516,81 @@ fn wrong_or_repeated_round_is_refused() {
 }
 
 #[test]
-fn default_freezes_an_unused_letter() {
+fn a_new_round_can_be_fixed_only_after_the_draw_timeout() {
+    let t = setup();
+    t.start();
+    t.pay(&[0, 1, 2, 3]);
+    t.env.ledger().set_timestamp(CLOSE_1);
+    t.group.close_assembly();
+    t.env.ledger().set_timestamp(CLOSE_1 + DRAW_TIMEOUT_SECS - 1);
+    assert_eq!(t.group.try_retry_draw(), Err(Ok(GroupError::TooEarly)));
+    let later = CLOSE_1 + DRAW_TIMEOUT_SECS;
+    t.env.ledger().set_timestamp(later);
+    let round = t.group.retry_draw();
+    assert_eq!(round, (later - GENESIS) / 3 + 1 + DRAW_DELAY_ROUNDS);
+    assert_eq!(t.group.state().phase, Phase::Drawing(round, t.beacon.clone()));
+    assert_eq!(t.group.state().closed_at, later);
+}
+
+#[test]
+fn default_freezes_even_a_partly_used_letter_and_releases_the_rest() {
     let t = setup();
     t.start();
     t.pay(&[0, 1, 2, 3]);
     t.hold(CLOSE_1, &point_a(&t.env));
     let won = t.contemplated();
     let (quits, keeps) = (won[0], won[1]);
-    // Na 2ª assembleia, um contemplado não paga e o outro usa parte da carta e paga.
+    // O que vai parar de pagar gasta 100 da carta antes; o outro também usa um pouco e paga.
     t.as_people();
+    t.credit.redeem(&t.m[quits], &t.loja, &(100 * 10_000_000));
     t.credit.redeem(&t.m[keeps], &t.loja, &(100 * 10_000_000));
     let payers: std::vec::Vec<usize> = (0..4).filter(|&i| i != quits).collect();
     t.pay(&payers);
     t.env.ledger().set_timestamp(CLOSE_2);
     t.group.close_assembly();
+    let reserved_before = t.vault.buckets().reserved;
     t.group.mark_default(&t.m[quits]);
-    assert!(t.credit.letter(&t.m[quits]).unwrap().frozen);
+    let letter = t.credit.letter(&t.m[quits]).unwrap();
+    assert!(letter.frozen);
+    // Os 900 que restavam na carta voltam ao fundo comum livre.
+    assert_eq!(t.vault.buckets().reserved, reserved_before - (CARTA - 100 * 10_000_000));
+    t.as_people();
     assert!(t.credit.try_redeem(&t.m[quits], &t.loja, &1).is_err());
     assert_eq!(t.group.try_mark_default(&t.m[keeps]), Err(Ok(GroupError::NotInDefault)));
+}
+
+#[test]
+fn late_payment_regularizes_and_unfreezes_the_letter() {
+    // 4 assembleias de 1 vaga: o contemplado da 1ª deixa de pagar a 2ª, é marcado como
+    // inadimplente (carta congelada, reserva devolvida), paga a parcela atrasada na 3ª e sai
+    // da inadimplência, com a carta descongelada e reservada de novo.
+    let t = setup_with(|env, args| env.register(Group, args), 4);
+    t.start();
+    t.pay(&[0, 1, 2, 3]);
+    t.hold(CLOSE_1, &point_a(&t.env));
+    let w = t.contemplated()[0];
+    let others: std::vec::Vec<usize> = (0..4).filter(|&i| i != w).collect();
+    t.pay(&others);
+    t.env.ledger().set_timestamp(CLOSE_2);
+    t.group.close_assembly();
+    t.group.mark_default(&t.m[w]);
+    assert!(t.credit.letter(&t.m[w]).unwrap().frozen);
+    t.env.ledger().set_timestamp(CLOSE_2 + 40);
+    t.group.assemble(&point_b(&t.env));
+    assert_eq!(t.group.state().assembly, 3);
+    // Na 3ª assembleia, ele paga a parcela atrasada (a 2ª): em dia de novo.
+    let reserved_before = t.vault.buckets().reserved;
+    t.pay(&[w]);
+    let info = t.info(w);
+    assert_eq!((info.paid, info.defaulted), (2, false));
+    let letter = t.credit.letter(&t.m[w]).unwrap();
+    assert!(!letter.frozen);
+    assert_eq!(t.vault.buckets().reserved, reserved_before + CARTA);
+    t.as_people();
+    t.credit.redeem(&t.m[w], &t.loja, &CARTA);
+    // E paga a da 3ª, como todos.
+    t.pay(&[w]);
+    assert_eq!(t.info(w).paid, 3);
 }
 
 #[test]
@@ -402,8 +605,12 @@ fn full_group_ends_with_every_member_contemplated_and_the_money_conserved() {
     assert_eq!(winners.len(), 2);
     assert_eq!(t.contemplated().len(), 4);
     assert_eq!(t.group.state().phase, Phase::Finished);
-    // Todos compram na loja credenciada; o fundo comum vai inteiro para a loja.
+    // Todos compram na loja credenciada; o fundo comum vai inteiro para a loja. Se a Ana saiu
+    // no sorteio antes do lance dela contar, o lance fica no cofre até ela retirar.
     t.as_people();
+    if t.vault.bid_of(&t.m[0]) > 0 {
+        t.group.withdraw_bid(&t.m[0]);
+    }
     for i in 0..4 {
         t.credit.redeem(&t.m[i], &t.loja, &CARTA);
     }
@@ -413,33 +620,87 @@ fn full_group_ends_with_every_member_contemplated_and_the_money_conserved() {
     assert_eq!(b.fee + b.reserve_fund, t.brl.balance(&t.vault.address));
 }
 
-// ------------------------------------------------------------------ assembleia que aprova código
 
-fn wasm_hash(env: &Env, wasm: &[u8]) -> BytesN<32> {
-    env.deployer().upload_contract_wasm(wasm)
+#[test]
+fn settle_splits_the_leftover_among_members_who_paid_everything() {
+    // Davi não paga a 2ª parcela e fica inadimplente: fica fora do acerto. A sobra (fundo de
+    // reserva mais o fundo comum livre, inclusive o que a carta congelada dele liberou, se ele
+    // tiver sido contemplado) vai em partes iguais para os outros três.
+    let t = setup();
+    t.start();
+    t.pay(&[0, 1, 2, 3]);
+    t.hold(CLOSE_1, &point_a(&t.env));
+    t.pay(&[0, 1, 2]);
+    t.hold(CLOSE_2, &point_b(&t.env));
+    assert_eq!(t.group.state().phase, Phase::Finished);
+    t.group.mark_default(&t.m[3]);
+    let settleable = t.vault.settleable();
+    assert!(settleable >= 7 * RESERVA, "pelo menos o fundo de reserva das 7 parcelas pagas");
+    let before: std::vec::Vec<i128> = (0..4).map(|i| t.brl.balance(&t.m[i])).collect();
+    assert_eq!(t.group.try_claim_share(&t.m[0]), Err(Ok(GroupError::WrongPhase)), "antes do acerto");
+    // O acerto só fixa a parte de cada um; nenhum dinheiro sai ainda.
+    let share = t.group.settle();
+    assert_eq!(share, settleable / 3);
+    assert_eq!(t.group.share(), share);
+    assert_eq!(t.vault.settleable(), settleable);
+    assert_eq!(t.group.state().phase, Phase::Settled);
+    assert_eq!(t.group.try_settle(), Err(Ok(GroupError::WrongPhase)));
+    // Cada um que pagou tudo resgata a sua, uma vez; qualquer um pode pedir por ele (o
+    // dinheiro vai sempre para o membro), sem assinatura nenhuma.
+    for i in 0..3 {
+        assert_eq!(t.group.claim_share(&t.m[i]), share);
+        assert_eq!(t.brl.balance(&t.m[i]), before[i] + share);
+        assert!(t.group.has_claimed(&t.m[i]));
+    }
+    assert_eq!(t.group.try_claim_share(&t.m[0]), Err(Ok(GroupError::AlreadyClaimed)));
+    assert_eq!(t.group.try_claim_share(&t.m[3]), Err(Ok(GroupError::NotPaid)), "inadimplente fica fora do acerto");
+    assert_eq!(t.group.try_claim_share(&Address::generate(&t.env)), Err(Ok(GroupError::NotMember)));
+    assert_eq!(t.brl.balance(&t.m[3]), before[3]);
+    assert_eq!(t.vault.settleable(), settleable - 3 * share, "sobra de arredondamento, no máximo 2 stroops");
+    // Cartas ainda não usadas continuam reservadas e valendo depois do acerto.
+    let b = t.vault.buckets();
+    assert!(b.reserved <= b.common);
+    assert_eq!(b.reserve_fund, 0);
 }
 
-fn vote(t: &Ctx, who: &[usize], hash: &BytesN<32>) {
+#[test]
+fn settle_only_after_the_last_assembly() {
+    let t = setup();
+    t.start();
+    assert_eq!(t.group.try_settle(), Err(Ok(GroupError::WrongPhase)));
+}
+
+// ------------------------------------------------------------------ assembleia que aprova código
+
+#[test]
+fn beacon_votes_do_not_upgrade_the_group() {
+    // O ataque da revisão: os membros aprovam um código como sorteador; o admin tenta usar
+    // esse voto para trocar o código do grupo. Cada voto vale só para a finalidade dele.
+    let t = setup();
+    t.start();
+    let beacon_code = wasm_hash(&t.env, beacon::WASM);
+    vote(&t, &[0, 1, 2], PURPOSE_BEACON, &beacon_code);
+    assert!(t.group.is_approved(&PURPOSE_BEACON, &beacon_code));
+    assert!(!t.group.is_approved(&PURPOSE_UPGRADE, &beacon_code));
     t.as_people();
-    for &i in who {
-        t.group.approve_code(&t.m[i], hash);
-    }
-    t.env.set_auths(&[]);
+    assert_eq!(t.group.try_upgrade(&beacon_code), Err(Ok(GroupError::NotApproved)));
+    assert_eq!(t.group.version(), 1);
+    assert_eq!(t.group.try_approve_code(&t.m[0], &7, &beacon_code), Err(Ok(GroupError::UnknownPurpose)));
 }
 
 #[test]
 fn upgrade_needs_the_majority_and_keeps_the_state() {
-    let t = setup_with(|env, args| env.register(group_v1::WASM, args));
+    let t = setup_with(|env, args| env.register(group_v1::WASM, args), 2);
     t.start();
     t.pay(&[0, 1]);
     let v2 = wasm_hash(&t.env, group_v2::WASM);
     t.as_people();
     assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::NotApproved)), "sem assembleia, não troca");
-    vote(&t, &[0, 1], &v2);
+    vote(&t, &[0, 1], PURPOSE_UPGRADE, &v2);
     t.as_people();
     assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::NotApproved)), "2 de 4 não é maioria");
-    vote(&t, &[2], &v2);
-    assert!(t.group.is_approved(&v2));
+    vote(&t, &[2], PURPOSE_UPGRADE, &v2);
+    assert!(t.group.is_approved(&PURPOSE_UPGRADE, &v2));
     assert_eq!(t.group.version(), 1);
     t.as_people();
     t.group.upgrade(&v2);
@@ -448,60 +709,104 @@ fn upgrade_needs_the_majority_and_keeps_the_state() {
     assert_eq!(t.group.members().len(), 4);
     assert_eq!(t.info(0).paid, 1);
     assert_eq!(t.group.state().assembly, 1);
-    // Voltar para a v1 também precisa de aprovação.
+    // Os votos foram consumidos: voltar para a v1 (e depois ir de novo para a v2) pede votos novos.
+    assert_eq!(t.group.votes(&PURPOSE_UPGRADE, &v2), 0);
     let v1 = wasm_hash(&t.env, group_v1::WASM);
     t.as_people();
     assert_eq!(t.group.try_upgrade(&v1), Err(Ok(GroupError::NotApproved)));
-    vote(&t, &[0, 1, 2], &v1);
+    vote(&t, &[0, 1, 2], PURPOSE_UPGRADE, &v1);
     t.as_people();
     t.group.upgrade(&v1);
     assert_eq!(t.group.version(), 1);
+    assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::NotApproved)));
+}
+
+#[test]
+fn upgrade_consumes_the_votes_in_this_code() {
+    // O grupo compilado deste código (não um WASM pronto) aprova e atualiza; os votos usados
+    // somem, e a mesma atualização, de novo, pediria votos novos.
+    let t = setup();
+    t.start();
+    let v2 = wasm_hash(&t.env, group_v2::WASM);
+    vote(&t, &[0, 1, 2], PURPOSE_UPGRADE, &v2);
+    t.as_people();
+    t.group.upgrade(&v2);
+    assert_eq!(t.group.version(), 2);
+    assert_eq!(t.group.votes(&PURPOSE_UPGRADE, &v2), 0);
+    assert!(!t.group.is_approved(&PURPOSE_UPGRADE, &v2));
 }
 
 #[test]
 fn upgrade_to_unapproved_code_is_refused_by_the_contract() {
-    // No contrato compilado deste código (o teste seguinte usa os WASM das duas versões).
+    // No contrato compilado deste código (o teste anterior usa os WASM das duas versões).
     let t = setup();
+    t.start();
     let v2 = wasm_hash(&t.env, group_v2::WASM);
-    vote(&t, &[0, 1], &v2);
+    vote(&t, &[0, 1], PURPOSE_UPGRADE, &v2);
     t.as_people();
     assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::NotApproved)));
     assert_eq!(t.group.version(), 1);
 }
 
 #[test]
-fn only_the_admin_requests_the_upgrade_even_when_approved() {
+fn approvals_do_not_count_before_the_group_starts() {
+    // Antes do início, com cotas abertas, ninguém aprova nada: nem um membro sozinho, nem a
+    // maioria dos que já entraram.
     let t = setup();
     let v2 = wasm_hash(&t.env, group_v2::WASM);
-    vote(&t, &[0, 1, 2, 3], &v2);
+    vote(&t, &[0, 1, 2, 3], PURPOSE_UPGRADE, &v2);
+    assert!(!t.group.is_approved(&PURPOSE_UPGRADE, &v2));
+    t.as_people();
+    assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::NotApproved)));
+    let new_beacon = t.env.register(beacon_v2::WASM, ());
+    vote(&t, &[0, 1, 2, 3], PURPOSE_BEACON, &wasm_hash(&t.env, beacon_v2::WASM));
+    t.as_people();
+    assert_eq!(t.group.try_set_beacon(&new_beacon), Err(Ok(GroupError::NotApproved)));
+}
+
+#[test]
+fn only_the_admin_requests_upgrades_and_beacon_swaps_even_when_approved() {
+    let t = setup();
+    t.start();
+    let v2 = wasm_hash(&t.env, group_v2::WASM);
+    vote(&t, &[0, 1, 2, 3], PURPOSE_UPGRADE, &v2);
     t.env.mock_auths(&[MockAuth {
         address: &t.m[0],
         invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "upgrade", args: (&v2,).into_val(&t.env), sub_invokes: &[] },
     }]);
     assert!(t.group.try_upgrade(&v2).is_err());
+    let new_beacon = t.env.register(beacon_v2::WASM, ());
+    vote(&t, &[0, 1, 2], PURPOSE_BEACON, &wasm_hash(&t.env, beacon_v2::WASM));
+    t.env.mock_auths(&[MockAuth {
+        address: &t.m[0],
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "set_beacon", args: (&new_beacon,).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.group.try_set_beacon(&new_beacon).is_err());
+    assert!(t.group.is_beacon(&t.beacon));
 }
 
 #[test]
 fn non_member_repeated_and_revoked_votes_do_not_count() {
     let t = setup();
+    t.start();
     let h = wasm_hash(&t.env, group_v2::WASM);
     t.as_people();
     let golpe = Address::generate(&t.env);
-    assert_eq!(t.group.try_approve_code(&golpe, &h), Err(Ok(GroupError::NotMember)));
-    t.group.approve_code(&t.m[0], &h);
-    assert_eq!(t.group.try_approve_code(&t.m[0], &h), Err(Ok(GroupError::AlreadyVoted)));
-    t.group.approve_code(&t.m[1], &h);
-    t.group.approve_code(&t.m[2], &h);
-    assert!(t.group.is_approved(&h));
-    t.group.revoke_code(&t.m[2], &h);
-    assert!(!t.group.is_approved(&h));
-    assert_eq!(t.group.try_revoke_code(&t.m[2], &h), Err(Ok(GroupError::NotVoted)));
+    assert_eq!(t.group.try_approve_code(&golpe, &PURPOSE_UPGRADE, &h), Err(Ok(GroupError::NotMember)));
+    t.group.approve_code(&t.m[0], &PURPOSE_UPGRADE, &h);
+    assert_eq!(t.group.try_approve_code(&t.m[0], &PURPOSE_UPGRADE, &h), Err(Ok(GroupError::AlreadyVoted)));
+    t.group.approve_code(&t.m[1], &PURPOSE_UPGRADE, &h);
+    t.group.approve_code(&t.m[2], &PURPOSE_UPGRADE, &h);
+    assert!(t.group.is_approved(&PURPOSE_UPGRADE, &h));
+    t.group.revoke_code(&t.m[2], &PURPOSE_UPGRADE, &h);
+    assert!(!t.group.is_approved(&PURPOSE_UPGRADE, &h));
+    assert_eq!(t.group.try_revoke_code(&t.m[2], &PURPOSE_UPGRADE, &h), Err(Ok(GroupError::NotVoted)));
     // Voto de membro em outra conta não vale: a Ana não vota pelo Bruno.
     t.env.mock_auths(&[MockAuth {
         address: &t.m[0],
-        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "approve_code", args: (&t.m[3], &h).into_val(&t.env), sub_invokes: &[] },
+        invoke: &MockAuthInvoke { contract: &t.group.address, fn_name: "approve_code", args: (&t.m[3], PURPOSE_UPGRADE, &h).into_val(&t.env), sub_invokes: &[] },
     }]);
-    assert!(t.group.try_approve_code(&t.m[3], &h).is_err());
+    assert!(t.group.try_approve_code(&t.m[3], &PURPOSE_UPGRADE, &h).is_err());
 }
 
 #[test]
@@ -513,48 +818,79 @@ fn defaulted_members_do_not_vote_and_do_not_count() {
     t.group.mark_default(&t.m[3]);
     let h = wasm_hash(&t.env, group_v2::WASM);
     t.as_people();
-    assert_eq!(t.group.try_approve_code(&t.m[3], &h), Err(Ok(GroupError::Defaulted)));
+    assert_eq!(t.group.try_approve_code(&t.m[3], &PURPOSE_UPGRADE, &h), Err(Ok(GroupError::Defaulted)));
     // 2 de 3 ativos: maioria.
-    vote(&t, &[0, 1], &h);
-    assert!(t.group.is_approved(&h));
+    vote(&t, &[0, 1], PURPOSE_UPGRADE, &h);
+    assert!(t.group.is_approved(&PURPOSE_UPGRADE, &h));
 }
 
 #[test]
-fn set_beacon_needs_an_approved_code_once_there_are_members() {
+fn set_beacon_needs_an_approved_code_and_the_votes_are_consumed() {
     let t = setup();
+    t.start();
     let new_beacon = t.env.register(beacon_v2::WASM, ());
     t.as_people();
     assert_eq!(t.group.try_set_beacon(&new_beacon), Err(Ok(GroupError::NotApproved)));
     assert!(t.group.is_beacon(&t.beacon));
     // O grupo lê o código do outro contrato e confere com o que a maioria aprovou.
     let h = wasm_hash(&t.env, beacon_v2::WASM);
-    vote(&t, &[0, 1, 2], &h);
+    vote(&t, &[0, 1, 2], PURPOSE_BEACON, &h);
     t.as_people();
     t.group.set_beacon(&new_beacon);
     assert!(t.group.is_beacon(&new_beacon));
     // Repetir é inofensivo (o wire roda de novo).
     t.group.set_beacon(&new_beacon);
+    // Os votos foram usados: outro contrato com o mesmo código precisa de votos novos, e
+    // voltar ao sorteador anterior também.
+    assert_eq!(t.group.votes(&PURPOSE_BEACON, &h), 0);
+    let twin = t.env.register(beacon_v2::WASM, ());
+    assert_eq!(t.group.try_set_beacon(&twin), Err(Ok(GroupError::NotApproved)));
+    assert_eq!(t.group.try_set_beacon(&t.beacon), Err(Ok(GroupError::NotApproved)));
 }
 
 #[test]
-fn beacon_swap_applies_only_to_future_assemblies() {
+fn no_code_changes_while_a_draw_is_pending() {
+    // Fechada a assembleia, ninguém troca o código do grupo nem o sorteador antes do sorteio,
+    // mesmo com os votos: senão o admin escolheria qual código sorteia depois de ver o número.
     let t = setup();
     t.start();
     t.pay(&[0, 1, 2, 3]);
+    let v2 = wasm_hash(&t.env, group_v2::WASM);
+    vote(&t, &[0, 1, 2], PURPOSE_UPGRADE, &v2);
+    let new_beacon = t.env.register(beacon_v2::WASM, ());
+    vote(&t, &[0, 1, 2], PURPOSE_BEACON, &wasm_hash(&t.env, beacon_v2::WASM));
     t.env.ledger().set_timestamp(CLOSE_1);
     t.group.close_assembly();
+    t.as_people();
+    assert_eq!(t.group.try_upgrade(&v2), Err(Ok(GroupError::WrongPhase)));
+    assert_eq!(t.group.try_set_beacon(&new_beacon), Err(Ok(GroupError::WrongPhase)));
+    // Depois do sorteio, os mesmos votos valem.
+    t.env.set_auths(&[]);
+    t.env.ledger().set_timestamp(CLOSE_1 + 40);
+    t.group.assemble(&point_a(&t.env));
+    t.as_people();
+    t.group.set_beacon(&new_beacon);
+    assert!(t.group.is_beacon(&new_beacon));
+}
+
+#[test]
+fn beacon_swap_applies_to_the_next_assemblies() {
+    let t = setup();
+    t.start();
+    t.pay(&[0, 1, 2, 3]);
+    t.hold(CLOSE_1, &point_a(&t.env));
     let new_beacon = t.env.register(beacon_v2::WASM, ());
-    vote(&t, &[0, 1, 2], &wasm_hash(&t.env, beacon_v2::WASM));
+    vote(&t, &[0, 1, 2], PURPOSE_BEACON, &wasm_hash(&t.env, beacon_v2::WASM));
     t.as_people();
     t.group.set_beacon(&new_beacon);
     t.env.set_auths(&[]);
-    // A assembleia fechada continua com o sorteador do fechamento.
-    assert_eq!(t.group.state().phase, Phase::Drawing(ROUND_A, t.beacon.clone()));
-    t.group.assemble(&point_a(&t.env));
     t.pay(&[0, 1, 2, 3]);
     t.env.ledger().set_timestamp(CLOSE_2);
     t.group.close_assembly();
-    assert_eq!(t.group.state().phase, Phase::Drawing(ROUND_B, new_beacon));
+    assert_eq!(t.group.state().phase, Phase::Drawing(ROUND_B, new_beacon.clone()));
+    t.env.ledger().set_timestamp(CLOSE_2 + 40);
+    t.group.assemble(&point_b(&t.env));
+    assert_eq!(t.group.state().phase, Phase::Finished);
 }
 
 // ------------------------------------------------------------------ reentrância
@@ -592,10 +928,160 @@ fn reentrancy_is_blocked_by_the_host() {
     let beacon_id = env.register(beacon::WASM, ());
     group.set_beacon(&beacon_id);
     let ana = Address::generate(&env);
+    group.invite(&ana);
     group.join(&ana);
     group.start();
     let r = group.try_pay(&ana);
     assert!(r.is_err(), "{r:?}");
+    // A recusa vem da regra de reentrada do host, e não de outro erro.
+    let diagnostics: std::vec::Vec<std::string::String> =
+        env.host().get_diagnostic_events().unwrap().0.iter().map(|d| std::format!("{d}")).collect();
+    assert!(diagnostics.iter().any(|d| d.contains("Contract re-entry is not allowed")), "{diagnostics:?}");
     assert_eq!(group.member(&ana).unwrap().paid, 0);
     assert_eq!(vault::Client::new(&env, &vault_id).buckets().common, 0);
+}
+
+// ------------------------------------------------------------------ escala
+
+/// Sorteador de teste que aceita qualquer ponto, só para o teste de escala realizar todas as
+/// assembleias de um grupo grande (há só duas rodadas reais nos testes). O custo da
+/// conferência BLS de verdade é medido à parte, com o sorteador real, e somado ao do sorteio.
+#[contract]
+struct AnyBeacon;
+
+#[contractimpl]
+impl AnyBeacon {
+    pub fn round_at(_env: Env, timestamp: u64) -> u64 {
+        (timestamp - GENESIS) / 3 + 1
+    }
+    pub fn verify(env: Env, round: u64, _point: BytesN<96>) -> BytesN<32> {
+        env.crypto().sha256(&soroban_sdk::Bytes::from_array(&env, &round.to_be_bytes())).to_bytes()
+    }
+}
+
+/// Limites de uma transação na testnet e na mainnet (`stellar network settings`, dezembro de
+/// 2026): 400 milhões de instruções, 40 MiB de memória, 400 entradas no footprint, 200
+/// gravadas, 16 KiB de eventos. O Env dos testes já recusa uma chamada acima deles; o teste
+/// abaixo confere de novo, com o custo do sorteador real somado ao sorteio.
+const TX_INSTRUCTIONS: i64 = 400_000_000;
+const TX_MEMORY: i64 = 41_943_040;
+const TX_ENTRIES: u32 = 400;
+const TX_WRITES: u32 = 200;
+const TX_EVENTS: u32 = 16_384;
+
+/// O mais pesado de uma operação, entre todas as vezes que ela rodou.
+#[derive(Default, Debug, Clone, Copy)]
+struct Peak {
+    instructions: i64,
+    memory: i64,
+    entries: u32,
+    writes: u32,
+    events: u32,
+}
+
+impl Peak {
+    fn take(&mut self, env: &Env) {
+        let r = env.cost_estimate().resources();
+        self.instructions = self.instructions.max(r.instructions);
+        self.memory = self.memory.max(r.mem_bytes);
+        self.entries = self.entries.max(r.disk_read_entries + r.memory_read_entries + r.write_entries);
+        self.writes = self.writes.max(r.write_entries);
+        self.events = self.events.max(r.contract_events_size_bytes);
+    }
+}
+
+/// Um grupo inteiro com `n` cotas e `assemblies` assembleias, com o group em WASM: todos
+/// pagam todas as parcelas, todos os elegíveis dão lance em cada assembleia (o lance antigo
+/// volta no novo), os perdedores da penúltima retiram o lance, e no fim cada um resgata a
+/// sua parte da sobra. Devolve o pico de cada operação.
+fn run_scale(n: u32, assemblies: u32) -> std::collections::BTreeMap<&'static str, Peak> {
+    let env = Env::default();
+    env.ledger().set_timestamp(START);
+    env.cost_estimate().budget().reset_unlimited();
+    env.mock_all_auths();
+    let admin = Address::generate(&env);
+    let brl_id = env.register(brl::WASM, (admin.clone(),));
+    let registry_id = env.register(registry::WASM, (admin.clone(),));
+    let beacon_id = env.register(AnyBeacon, ());
+    let vault_id = env.register(vault::WASM, (admin.clone(), brl_id.clone(), CARTA));
+    let credit_id = env.register(credit::WASM, (admin.clone(), vault_id.clone(), registry_id.clone()));
+    let group_id = env.register(
+        group_v1::WASM,
+        (admin.clone(), brl_id.clone(), vault_id.clone(), credit_id.clone(), CARTA, PARCELA, FEE_BPS, RESERVE_BPS, n, assemblies, PERIOD),
+    );
+    let brl = brl::Client::new(&env, &brl_id);
+    let vault = vault::Client::new(&env, &vault_id);
+    let group = group_v1::Client::new(&env, &group_id);
+    vault.set_authorities(&group_id, &credit_id);
+    credit::Client::new(&env, &credit_id).set_group(&group_id);
+    group.set_beacon(&beacon_id);
+    let people: std::vec::Vec<Address> = (0..n).map(|_| Address::generate(&env)).collect();
+    for who in &people {
+        brl.mint(who, &(TOTAL * (assemblies as i128 + 2)));
+        group.invite(who);
+        group.join(who);
+    }
+    group.start();
+    let mut peaks = std::collections::BTreeMap::new();
+    let mut take = |op: &'static str, env: &Env| peaks.entry(op).or_insert_with(Peak::default).take(env);
+    for a in 1..=assemblies {
+        for who in &people {
+            group.pay(who);
+            take("pay", &env);
+        }
+        if a < assemblies {
+            for who in &people {
+                if !group.member(who).unwrap().contemplated {
+                    group.bid(who, &PARCELA);
+                    take("bid", &env);
+                }
+            }
+        }
+        env.ledger().set_timestamp(group.state().deadline);
+        group.close_assembly();
+        take("close_assembly", &env);
+        env.ledger().set_timestamp(env.ledger().timestamp() + 40);
+        let winners = group.assemble(&point_a(&env));
+        take("assemble", &env);
+        assert_eq!(winners.len(), n.div_ceil(assemblies).min(n - (a - 1) * n.div_ceil(assemblies)));
+    }
+    for who in &people {
+        if vault.bid_of(who) > 0 {
+            group.withdraw_bid(who);
+            take("withdraw_bid", &env);
+        }
+    }
+    assert_eq!(vault.buckets().bids, 0);
+    group.settle();
+    take("settle", &env);
+    for who in &people {
+        group.claim_share(who);
+        take("claim_share", &env);
+    }
+    peaks
+}
+
+#[test]
+fn largest_allowed_group_fits_the_network_limits() {
+    // O sorteador real, medido sozinho com uma rodada real do drand.
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    let beacon_id = env.register(beacon::WASM, ());
+    beacon::Client::new(&env, &beacon_id).verify(&ROUND_A, &point_a(&env));
+    let bls = env.cost_estimate().resources();
+
+    let assemblies = MAX_MEMBERS / MAX_SLOTS;
+    let peaks = run_scale(MAX_MEMBERS, assemblies);
+    for (op, p) in &peaks {
+        // `cargo test -- --nocapture` mostra a tabela (registrada em docs/evidencias/escala).
+        std::println!("{MAX_MEMBERS} cotas, {assemblies} assembleias, {op}: {p:?}");
+    }
+    let a = peaks["assemble"];
+    std::println!("sorteio com o sorteador real: {} instruções, {} bytes", a.instructions + bls.instructions, a.memory + bls.mem_bytes);
+    assert!(a.instructions + bls.instructions <= TX_INSTRUCTIONS);
+    assert!(a.memory + bls.mem_bytes <= TX_MEMORY);
+    for (op, p) in &peaks {
+        assert!(p.instructions <= TX_INSTRUCTIONS && p.memory <= TX_MEMORY, "{op}: {p:?}");
+        assert!(p.entries <= TX_ENTRIES && p.writes <= TX_WRITES && p.events <= TX_EVENTS, "{op}: {p:?}");
+    }
 }

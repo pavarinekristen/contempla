@@ -2,8 +2,9 @@
 //! Carta de crédito do consórcio. O grupo emite uma carta para cada membro contemplado; o
 //! valor fica reservado no cofre no mesmo instante. A carta não se transfere (não há função
 //! para isso), só o titular a usa, e só numa loja credenciada no cadastro: aí o cofre paga a
-//! loja direto. Uma carta ainda não usada pode ser congelada pelo grupo, se o titular ficar
-//! inadimplente.
+//! loja direto. Se o titular ficar inadimplente, o grupo congela a carta, mesmo que já tenha
+//! sido usada em parte, e o que restava reservado volta ao fundo comum livre; se ele
+//! regularizar, o grupo a descongela e o saldo é reservado de novo.
 
 use soroban_sdk::{contract, contractclient, contracterror, contractevent, contractimpl, contracttype, Address, Env};
 
@@ -27,8 +28,6 @@ pub enum CreditError {
     NotAccredited = 6,
     /// Mais do que resta na carta.
     OverLimit = 7,
-    /// Carta já usada (em parte ou no todo) não pode mais ser congelada.
-    LetterInUse = 8,
     InvalidAmount = 9,
 }
 
@@ -54,6 +53,7 @@ enum DataKey {
 #[contractclient(name = "VaultClient")]
 pub trait VaultInterface {
     fn reserve(env: Env, holder: Address, amount: i128);
+    fn release(env: Env, holder: Address, amount: i128);
     fn pay_seller(env: Env, store: Address, amount: i128);
 }
 
@@ -148,24 +148,39 @@ impl Credit {
         Ok(())
     }
 
-    /// Congela uma carta ainda não usada (titular inadimplente). Só o grupo.
+    /// Congela a carta (titular inadimplente), mesmo usada em parte. O que restava reservado
+    /// volta ao fundo comum livre do cofre. Só o grupo. Congelar de novo não muda nada.
     pub fn freeze(env: Env, holder: Address) -> Result<(), CreditError> {
         group(&env)?.require_auth();
         let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
-        if l.spent > 0 {
-            return Err(CreditError::LetterInUse);
+        if l.frozen {
+            return Ok(());
         }
         l.frozen = true;
         save(&env, &holder, &l);
+        let remaining = l.value - l.spent;
+        if remaining > 0 {
+            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).release(&holder, &remaining);
+        }
         FrozenChanged { holder, frozen: true }.publish(&env);
         Ok(())
     }
 
+    /// Descongela a carta (titular regularizado) e reserva de novo o que resta dela no cofre,
+    /// o que exige a assinatura do grupo também na reserva (`authorize_as_current_contract`).
+    /// Se o fundo comum livre não cobrir o saldo, o cofre recusa e a carta continua congelada.
     pub fn unfreeze(env: Env, holder: Address) -> Result<(), CreditError> {
         group(&env)?.require_auth();
         let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
+        if !l.frozen {
+            return Ok(());
+        }
         l.frozen = false;
         save(&env, &holder, &l);
+        let remaining = l.value - l.spent;
+        if remaining > 0 {
+            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).reserve(&holder, &remaining);
+        }
         FrozenChanged { holder, frozen: false }.publish(&env);
         Ok(())
     }
@@ -201,6 +216,11 @@ impl Credit {
 
     pub fn is_wired(env: Env, group: Address) -> bool {
         get::<Address>(&env, &DataKey::Group) == Some(group)
+    }
+
+    /// A carta usa exatamente este cofre e este cadastro (as ligações feitas no construtor)?
+    pub fn is_linked(env: Env, vault: Address, registry: Address) -> bool {
+        get::<Address>(&env, &DataKey::Vault) == Some(vault) && get::<Address>(&env, &DataKey::Registry) == Some(registry)
     }
 
     pub fn version() -> u32 {

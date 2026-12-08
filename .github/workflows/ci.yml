@@ -50,8 +50,11 @@ jobs:
       - name: ctg build dos seis contratos e as duas versões do group e do beacon
         run: npm run build
 
-      - name: Testes dos contratos (com os WASM reais e duas rodadas reais do drand)
+      - name: Testes dos contratos (com os WASM reais, duas rodadas reais do drand e um grupo de 100 cotas)
         run: cargo test
+
+      - name: Testes da versão 2 do sorteador (feature v2)
+        run: cargo test --manifest-path contracts/beacon/Cargo.toml --features v2
 
       - name: shellcheck dos scripts
         run: shellcheck -x scripts/*.sh

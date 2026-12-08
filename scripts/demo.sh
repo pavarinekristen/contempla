@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Demonstração do Contempla na testnet, só com o Caatinga (ctg invoke e ctg read): um grupo
-# de 4 cotas e 2 assembleias, com parcelas, lance, sorteio pelo drand conferido no contrato,
-# compra na loja credenciada, recusa na loja não credenciada e, no fim, todos contemplados.
-# Leva uns 10 minutos: cada assembleia tem prazo de 3 minutos (period_secs no
+# de 4 cotas e 2 assembleias, com convites, parcelas, lance, sorteio pelo drand conferido no
+# contrato, compra na loja credenciada, recusa na loja não credenciada, todos contemplados e,
+# no fim, o acerto da sobra (art. 32), que cada membro resgata.
+# Leva uns 12 minutos: cada assembleia tem prazo de 3 minutos (period_secs no
 # caatinga.config.ts) e o sorteio espera a rodada do drand fixada no fechamento.
 #
 # Precisa de um grafo recém-implantado (ctg deploy) e das identidades de scripts/identities.sh.
+# Roda no bash 3.2 do macOS e no bash do Linux; usa curl, jq e node.
 #
 #   bash scripts/demo.sh 2>&1 | tee docs/evidencias/demo/demo.log
 set -euo pipefail
@@ -15,14 +17,17 @@ source scripts/env.sh
 
 NET=(--network testnet)
 MEMBROS=(ana bruno carla davi)
+WON=("" "" "" "") # assembleia e forma em que cada membro foi contemplado, na ordem de MEMBROS
 TBRL=10000000 # 1 tBRL, com 7 casas
 GENESIS=1692803367
 HORIZON=https://horizon-testnet.stellar.org
-declare -A WON # membro -> assembleia e forma em que foi contemplado
 
 # Números grandes levam uma barra invertida na frente: sem ela, o Caatinga 3.14.1 os trata
 # como apelidos de identidade (issue #356).
 num() { printf '\\%s' "$1"; }
+
+# Valor em tBRL (inteiro) de um número com 7 casas.
+tbrl() { echo $(($1 / TBRL)); }
 
 # Última transação de uma identidade, pelo Horizon.
 last_tx() {
@@ -45,7 +50,7 @@ tx() {
   ((${#OPTS[@]})) && shift
   local before out link=""
   before=$(last_tx "$who" || true)
-  if ! out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" "${OPTS[@]}" -- "$@" 2>&1); then
+  if ! out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" ${OPTS[@]+"${OPTS[@]}"} -- "$@" 2>&1); then
     echo "  ✗ $target falhou:"
     grep -E "Error|error|Hint|Code" <<<"$out" | sed 's/^/    /'
     exit 1
@@ -66,7 +71,7 @@ refused() {
   split_opts "$@"
   ((${#OPTS[@]})) && shift
   local out
-  if out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" "${OPTS[@]}" -- "$@" 2>&1); then
+  if out=$(npx ctg invoke "$target" "${NET[@]}" --source "$who" ${OPTS[@]+"${OPTS[@]}"} -- "$@" 2>&1); then
     echo "  ✗ $target deveria ter sido recusado"
     exit 1
   fi
@@ -93,6 +98,18 @@ wait_until() {
   fi
 }
 
+# Quem tem lance que não venceu no cofre o retira: a assembleia não devolve lance por lance.
+withdraw_losing_bids() {
+  local m bid
+  for m in "${MEMBROS[@]}"; do
+    bid=$(rd vault.bid_of --member "$m" | jq -r .)
+    if [[ $bid != 0 ]]; then
+      tx "$m" group.withdraw_bid --member "$m"
+      echo "    $m retirou o lance de $(tbrl "$bid") tBRL"
+    fi
+  done
+}
+
 assembly() {
   local n=$1
   echo
@@ -108,18 +125,21 @@ assembly() {
   local drand point
   drand=$(node scripts/drand-round.mjs "$round")
   point=$(jq -r .point <<<"$drand")
+  [[ $point =~ ^[0-9a-f]{192}$ ]] || { echo "  ✗ ponto do drand inválido: $drand"; exit 1; }
   echo "  drand publicou a rodada $round com randomness $(jq -r .randomness <<<"$drand")"
   tx loja group.assemble --no-resolve-aliases --point "$point"
-  for m in "${MEMBROS[@]}"; do
-    local info
+  local i m info prepaid how
+  for i in "${!MEMBROS[@]}"; do
+    m=${MEMBROS[$i]}
     info=$(rd group.member --member "$m")
     if [[ $(jq -r .contemplated <<<"$info") == true ]]; then
-      if [[ -z ${WON[$m]:-} ]]; then
-        local how="sorteio"
-        [[ $(jq -r .prepaid <<<"$info") != 0 ]] && how="lance, antecipou $(($(jq -r .prepaid <<<"$info") / TBRL)) tBRL"
-        WON[$m]="na assembleia $n ($how)"
+      if [[ -z ${WON[$i]} ]]; then
+        how="sorteio"
+        prepaid=$(jq -r .prepaid <<<"$info")
+        [[ $prepaid != 0 ]] && how="lance, antecipou $(tbrl "$prepaid") tBRL"
+        WON[i]="na assembleia $n ($how)"
       fi
-      echo "    $m: contemplado ${WON[$m]} | carta $(rd credit.letter --holder "$m")"
+      echo "    $m: contemplado ${WON[$i]} | carta $(rd credit.letter --holder "$m")"
     else
       echo "    $m: ainda não"
     fi
@@ -127,11 +147,15 @@ assembly() {
   echo "  cofre: $(rd vault.buckets)"
 }
 
-echo "Contempla na testnet: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "Contempla na testnet: $(date -u +%Y-%m-%dT%H:%M:%SZ), bash $BASH_VERSION"
 npx ctg status "${NET[@]}" 2>&1 | grep -E "^ℹ (brl|registry|beacon|vault|credit|group) " | sed 's/^ℹ /  /'
+echo "  loja credenciada (identidade loja): $(stellar keys address loja)"
 
 echo
-echo "== Membros recebem tBRL de teste (só o admin emite) e entram no grupo"
+echo "== O admin convida os quatro; eles recebem tBRL de teste (só o admin emite) e entram"
+for m in "${MEMBROS[@]}"; do
+  tx admin group.invite --member "$m"
+done
 for m in "${MEMBROS[@]}"; do
   tx admin brl.mint --to "$m" --amount "$(num $((2000 * TBRL)))"
 done
@@ -139,6 +163,7 @@ for m in "${MEMBROS[@]}"; do
   tx "$m" group.join --member "$m"
 done
 refused golpe group.join --member golpe
+echo "    (#21: só entra quem foi convidado)"
 tx admin group.start
 
 echo
@@ -155,6 +180,10 @@ tx carla group.bid --member carla --amount "$(num $((200 * TBRL)))"
 echo "  cofre: $(rd vault.buckets)"
 
 assembly 1
+
+echo
+echo "== Lance que não venceu fica no cofre até quem o deu retirar"
+withdraw_losing_bids
 
 echo
 echo "== Compra com a carta: na loja credenciada paga; fora do cadastro, recusada"
@@ -174,6 +203,7 @@ for m in "${MEMBROS[@]}"; do
 done
 
 assembly 2
+withdraw_losing_bids
 
 echo
 echo "== Fim do grupo: $(rd group.state)"
@@ -184,6 +214,19 @@ for m in "${MEMBROS[@]}"; do
   fi
 done
 echo "  loja recebeu: $(rd brl.balance --id loja)"
+echo "  cofre: $(rd vault.buckets)"
+
+echo
+echo "== Acerto final (art. 32): fundo de reserva e sobra do fundo comum, em partes iguais entre"
+echo "   quem pagou tudo. Qualquer um fecha o acerto e pede o resgate; o dinheiro vai ao membro."
+echo "  a dividir: $(tbrl "$(rd vault.settleable | jq -r .)") tBRL"
+tx loja group.settle
+echo "  parte de cada um: $(tbrl "$(rd group.share | jq -r .)") tBRL"
+for m in "${MEMBROS[@]}"; do
+  tx loja group.claim_share --member "$m"
+done
+refused loja group.claim_share --member ana
+echo "    (#26: cada parte é paga uma vez só)"
 echo "  cofre: $(rd vault.buckets)"
 echo
 npx ctg status "${NET[@]}" --strict 2>&1 | grep -E "^ℹ (brl|registry|beacon|vault|credit|group) |^✔" | sed 's/^ℹ /  /'
