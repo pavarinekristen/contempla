@@ -3,8 +3,10 @@
 //! valor fica reservado no cofre no mesmo instante. A carta não se transfere (não há função
 //! para isso), só o titular a usa, e só numa loja credenciada no cadastro: aí o cofre paga a
 //! loja direto. Se o titular ficar inadimplente, o grupo congela a carta, mesmo que já tenha
-//! sido usada em parte, e o que restava reservado volta ao fundo comum livre; se ele
-//! regularizar, o grupo a descongela e o saldo é reservado de novo.
+//! sido usada em parte, e o saldo continua reservado para ele; se ele regularizar, o grupo a
+//! descongela. Se ele terminar o grupo inadimplente, o grupo cancela a carta e o saldo volta
+//! ao fundo comum livre. No fim do grupo, o saldo não usado de quem pagou tudo pode ser pago
+//! em dinheiro ao titular (art. 31 da Lei 11.795/2008), sempre a pedido do grupo.
 
 use soroban_sdk::{contract, contractclient, contracterror, contractevent, contractimpl, contracttype, Address, Env};
 
@@ -29,6 +31,8 @@ pub enum CreditError {
     /// Mais do que resta na carta.
     OverLimit = 7,
     InvalidAmount = 9,
+    /// Só uma carta congelada pode ser cancelada.
+    NotFrozen = 10,
 }
 
 #[contracttype]
@@ -84,6 +88,20 @@ pub struct FrozenChanged {
     #[topic]
     pub holder: Address,
     pub frozen: bool,
+}
+
+#[contractevent]
+pub struct CashedOut {
+    #[topic]
+    pub holder: Address,
+    pub amount: i128,
+}
+
+#[contractevent]
+pub struct Cancelled {
+    #[topic]
+    pub holder: Address,
+    pub released: i128,
 }
 
 #[contract]
@@ -148,8 +166,9 @@ impl Credit {
         Ok(())
     }
 
-    /// Congela a carta (titular inadimplente), mesmo usada em parte. O que restava reservado
-    /// volta ao fundo comum livre do cofre. Só o grupo. Congelar de novo não muda nada.
+    /// Congela a carta (titular inadimplente), mesmo usada em parte. O saldo continua
+    /// reservado no cofre, para o titular, até ele regularizar ou a carta ser cancelada. Só o
+    /// grupo. Congelar de novo não muda nada.
     pub fn freeze(env: Env, holder: Address) -> Result<(), CreditError> {
         group(&env)?.require_auth();
         let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
@@ -158,17 +177,12 @@ impl Credit {
         }
         l.frozen = true;
         save(&env, &holder, &l);
-        let remaining = l.value - l.spent;
-        if remaining > 0 {
-            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).release(&holder, &remaining);
-        }
         FrozenChanged { holder, frozen: true }.publish(&env);
         Ok(())
     }
 
-    /// Descongela a carta (titular regularizado) e reserva de novo o que resta dela no cofre,
-    /// o que exige a assinatura do grupo também na reserva (`authorize_as_current_contract`).
-    /// Se o fundo comum livre não cobrir o saldo, o cofre recusa e a carta continua congelada.
+    /// Descongela a carta (titular regularizado). O saldo nunca saiu da reserva, então não
+    /// depende do fundo. Só o grupo. Descongelar uma carta que não está congelada não muda nada.
     pub fn unfreeze(env: Env, holder: Address) -> Result<(), CreditError> {
         group(&env)?.require_auth();
         let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
@@ -177,12 +191,58 @@ impl Credit {
         }
         l.frozen = false;
         save(&env, &holder, &l);
-        let remaining = l.value - l.spent;
-        if remaining > 0 {
-            VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).reserve(&holder, &remaining);
-        }
         FrozenChanged { holder, frozen: false }.publish(&env);
         Ok(())
+    }
+
+    /// Cancela uma carta congelada (o titular terminou o grupo inadimplente). Do saldo, até
+    /// `refund` é pago ao titular (o grupo calcula: o que ele pôs no fundo comum menos o que
+    /// gastou); o resto sai da reserva e volta ao fundo comum livre. A carta fica sem saldo,
+    /// congelada. Só o grupo. Devolve o valor que voltou ao fundo (0 se já não havia saldo).
+    pub fn cancel(env: Env, holder: Address, refund: i128) -> Result<i128, CreditError> {
+        group(&env)?.require_auth();
+        if refund < 0 {
+            return Err(CreditError::InvalidAmount);
+        }
+        let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
+        if !l.frozen {
+            return Err(CreditError::NotFrozen);
+        }
+        let remaining = l.value - l.spent;
+        let refunded = refund.min(remaining);
+        let released = remaining - refunded;
+        l.spent += refunded;
+        l.value = l.spent;
+        save(&env, &holder, &l);
+        let vault = VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap());
+        if refunded > 0 {
+            vault.pay_seller(&holder, &refunded);
+        }
+        if released > 0 {
+            vault.release(&holder, &released);
+        }
+        Cancelled { holder, released }.publish(&env);
+        Ok(released)
+    }
+
+    /// Paga ao titular, em dinheiro, o saldo que ele não usou (fim do grupo, art. 31): o cofre
+    /// transfere da reserva desta carta, que fica sem saldo. Só o grupo (que confere o fim do
+    /// grupo, o pedido do titular e que ele pagou tudo). Devolve o valor pago.
+    pub fn cash_out(env: Env, holder: Address) -> Result<i128, CreditError> {
+        group(&env)?.require_auth();
+        let mut l = letter(&env, &holder).ok_or(CreditError::NoLetter)?;
+        if l.frozen {
+            return Err(CreditError::Frozen);
+        }
+        let amount = l.value - l.spent;
+        if amount <= 0 {
+            return Err(CreditError::OverLimit);
+        }
+        l.spent = l.value;
+        save(&env, &holder, &l);
+        VaultClient::new(&env, &get(&env, &DataKey::Vault).unwrap()).pay_seller(&holder, &amount);
+        CashedOut { holder, amount }.publish(&env);
+        Ok(amount)
     }
 
     /// O titular compra numa loja credenciada; o cofre paga a loja. Pode usar a carta em

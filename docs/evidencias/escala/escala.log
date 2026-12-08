@@ -1,12 +1,12 @@
-# cargo test --manifest-path contracts/group/Cargo.toml largest_allowed_group_fits_the_network_limits -- --nocapture  (2026-12-08T02:11:53Z)
-100 cotas, 25 assembleias, approve_code: Peak { instructions: 1328757, memory: 1577110, entries: 8, writes: 2, events: 212 }
-100 cotas, 25 assembleias, assemble: Peak { instructions: 42139407, memory: 30312362, entries: 123, writes: 11, events: 2168 }
-100 cotas, 25 assembleias, bid: Peak { instructions: 11889707, memory: 13191103, entries: 18, writes: 6, events: 772 }
-100 cotas, 25 assembleias, claim_share: Peak { instructions: 6530710, memory: 6815642, entries: 14, writes: 4, events: 540 }
-100 cotas, 25 assembleias, close_assembly: Peak { instructions: 1720599, memory: 2305122, entries: 4, writes: 1, events: 180 }
-100 cotas, 25 assembleias, pay: Peak { instructions: 6255543, memory: 6695378, entries: 16, writes: 5, events: 612 }
-100 cotas, 25 assembleias, settle: Peak { instructions: 7818844, memory: 3804606, entries: 105, writes: 1, events: 148 }
-100 cotas, 25 assembleias, upgrade: Peak { instructions: 7813750, memory: 1941817, entries: 109, writes: 3, events: 328 }
-100 cotas, 25 assembleias, withdraw_bid: Peak { instructions: 6663222, memory: 8273485, entries: 16, writes: 5, events: 384 }
-sorteio com o sorteador real: 69908350 instruções, 31667659 bytes
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 220.17s
+# cargo test --manifest-path contracts/group/Cargo.toml largest_allowed_group_fits_the_network_limits -- --nocapture  (2026-12-08T05:08:54Z)
+100 cotas, 25 assembleias, approve_code: Peak { instructions: 1481180, memory: 1606955, entries: 8, writes: 2, events: 212 }
+100 cotas, 25 assembleias, assemble: Peak { instructions: 48965761, memory: 30514762, entries: 123, writes: 11, events: 2168 }
+100 cotas, 25 assembleias, bid: Peak { instructions: 11923641, memory: 13199991, entries: 18, writes: 6, events: 772 }
+100 cotas, 25 assembleias, claim_share: Peak { instructions: 8289845, memory: 8811178, entries: 15, writes: 5, events: 540 }
+100 cotas, 25 assembleias, close_assembly: Peak { instructions: 1743960, memory: 2312961, entries: 4, writes: 1, events: 180 }
+100 cotas, 25 assembleias, pay: Peak { instructions: 6286718, memory: 6703341, entries: 16, writes: 5, events: 612 }
+100 cotas, 25 assembleias, settle: Peak { instructions: 8807520, memory: 3840182, entries: 105, writes: 1, events: 168 }
+100 cotas, 25 assembleias, upgrade: Peak { instructions: 4644192, memory: 1846557, entries: 60, writes: 3, events: 328 }
+100 cotas, 25 assembleias, withdraw_bid: Peak { instructions: 6680595, memory: 8280401, entries: 16, writes: 5, events: 384 }
+sorteio com o sorteador real: 76747969 instruções, 31871710 bytes
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 50 filtered out; finished in 144.64s

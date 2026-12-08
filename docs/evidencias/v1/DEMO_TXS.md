@@ -1,6 +1,6 @@
 # Transações da demonstração na testnet
 
-Geradas pelo `bash scripts/demo.sh` em 7/12/2026 (saída completa em [`evidencias/demo/demo.log`](evidencias/demo/demo.log)), só com `ctg invoke` e `ctg read`, no grafo abaixo. Cada linha leva à transação no stellar.expert.
+Geradas pelo `bash scripts/demo.sh` em 7/12/2026 (saída completa em [`evidencias/demo/demo.log`](demo/demo.log)), só com `ctg invoke` e `ctg read`, no grafo abaixo. Cada linha leva à transação no stellar.expert.
 
 ## O grafo
 

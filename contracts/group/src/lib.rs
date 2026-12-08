@@ -6,7 +6,17 @@
 //! - a cada assembleia, contemplação por sorteio e por lance (art. 22, §1º), só entre quem
 //!   está em dia;
 //! - só contempla se o fundo comum livre cobrir a carta (art. 23);
-//! - no fim, a sobra é dividida entre quem pagou tudo (art. 32).
+//! - quem atrasa sai do sorteio e da votação, e a carta dele fica congelada (com o valor
+//!   ainda reservado) até ele pagar o que deve; depois da última assembleia há uma carência
+//!   de um período para as parcelas atrasadas;
+//! - a cada assembleia, as vagas são o que falta contemplar dividido pelas assembleias que
+//!   faltam (até MAX_SLOTS), então uma vaga perdida por falta de dinheiro volta depois;
+//! - no fim (arts. 30 a 32), quem pagou tudo e nunca foi contemplado recebe primeiro, em
+//!   dinheiro, o valor da carta (até o que pôs no fundo comum); quem nunca foi contemplado e
+//!   não pagou tudo recebe de volta o que pôs no fundo comum; o resto da sobra é dividido entre
+//!   quem pagou tudo (ou, se ninguém pagou tudo, na proporção das parcelas pagas); quem tem
+//!   carta e pagou tudo pode trocar o saldo dela por dinheiro (art. 31); a carta de quem
+//!   continuou inadimplente é cancelada e o saldo dela entra na sobra.
 //!
 //! Nenhuma operação paga uma lista de pessoas de uma vez: o lance que perdeu é retirado por
 //! quem o deu (`withdraw_bid`) e cada membro resgata a própria parte da sobra
@@ -17,8 +27,13 @@
 //! antes de ser publicada, e o grupo grava junto qual sorteador confere a rodada.
 //!
 //! Mudanças de código passam pelos membros: cada voto diz para que serve (atualizar o grupo
-//! ou trocar o sorteador), só conta depois que o grupo começa (com todas as cotas), é
-//! consumido quando usado, e nada muda enquanto uma assembleia espera a rodada do sorteio.
+//! ou trocar o sorteador), só conta depois que o grupo começa (com todas as cotas), precisa
+//! da maioria de todas as cotas (membros marcados como inadimplentes não votam, salvo para
+//! tirar o grupo de um sorteio preso), vale só na assembleia em que foi dado e até a próxima
+//! mudança de código, e é consumido quando usado. Enquanto uma assembleia espera a rodada do sorteio, nada
+//! muda; se a rodada não for entregue em 1 hora (o drand parou, o sorteio falha), uma mudança
+//! aprovada pode ser executada por qualquer um, e a atualização do grupo fixa junto uma rodada
+//! nova, futura: o código que vai sortear nunca é escolhido com o número já conhecido.
 
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
@@ -34,13 +49,17 @@ const THRESHOLD: u32 = BUMP - DAY;
 /// 30 s, mais do que um ledger leva para fechar, para ninguém conhecer o número antes.
 pub const DRAW_DELAY_ROUNDS: u64 = 10;
 
-/// Se a rodada fixada não for entregue em 1 hora (o drand parou, o sorteador quebrou),
-/// qualquer pessoa pode fixar outra (`retry_draw`), e o sorteador pode ser trocado.
+/// Se a rodada fixada não for entregue em 1 hora (o drand parou, o sorteador quebrou), os
+/// membros podem aprovar outro sorteador (com outro código), e com ele qualquer pessoa fixa
+/// uma rodada nova (`retry_draw`); ou aprovar uma atualização do grupo, que fixa uma rodada
+/// nova junto. Com o mesmo código de sorteador, não: a rodada antiga já pode ser pública, e
+/// uma rodada nova seria um sorteio refeito.
 pub const DRAW_TIMEOUT_SECS: u64 = 3_600;
 
-/// Teto de cotas de um grupo. O sorteio e a contagem de votos leem a entrada de cada membro
-/// numa transação só; o teste `largest_allowed_group_fits_the_network_limits` roda um grupo
-/// deste tamanho inteiro, com o group em WASM, dentro dos limites de transação da rede.
+/// Teto de cotas de um grupo. O sorteio, a contagem de votos e o acerto leem a entrada de
+/// cada membro numa transação só; o teste `largest_allowed_group_fits_the_network_limits`
+/// roda um grupo deste tamanho inteiro, com o group em WASM e uma atualização aprovada, dentro
+/// dos limites de transação da rede.
 pub const MAX_MEMBERS: u32 = 100;
 /// Teto de contemplações por assembleia (cotas divididas pelas assembleias, arredondado para
 /// cima): cada contemplação emite uma carta e reserva o valor no cofre, na mesma transação.
@@ -55,7 +74,7 @@ pub const PURPOSE_BEACON: u32 = 2;
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum GroupError {
-    /// Código (hash do WASM) sem a aprovação da maioria dos membros ativos para essa finalidade.
+    /// Código (hash do WASM) sem a aprovação da maioria das cotas para essa finalidade.
     NotApproved = 1,
     NotStarted = 2,
     AlreadyStarted = 3,
@@ -75,7 +94,8 @@ pub enum GroupError {
     BidTooHigh = 12,
     /// Já há lance deste membro nesta assembleia (e ele só pode ser retirado depois dela).
     BidExists = 13,
-    /// Ainda não chegou a hora (prazo da assembleia ou da nova tentativa de sorteio).
+    /// Ainda não chegou a hora (prazo da assembleia, da nova tentativa de sorteio ou do fim
+    /// da carência).
     TooEarly = 14,
     Defaulted = 15,
     NotInDefault = 16,
@@ -87,17 +107,21 @@ pub enum GroupError {
     NotInvited = 21,
     /// Finalidade de voto desconhecida (use 1 para atualizar o grupo, 2 para o sorteador).
     UnknownPurpose = 22,
-    /// Ninguém com todas as parcelas pagas para receber a sobra.
+    /// Ninguém pagou parcela nenhuma: não há sobra de ninguém para dividir.
     NothingToSettle = 23,
     /// O cofre não tem o mesmo valor de carta ou a mesma moeda do grupo.
     Misconfigured = 24,
     /// Nenhum lance de assembleia passada para retirar.
     NoBidToWithdraw = 25,
-    /// A parte da sobra deste membro já foi paga.
+    /// Nada novo a resgatar: a parte da sobra deste membro já foi paga.
     AlreadyClaimed = 26,
     /// Parâmetros do grupo fora dos limites (valores positivos, taxas até 100%, até
     /// MAX_MEMBERS cotas e até MAX_SLOTS contemplações por assembleia).
     InvalidParams = 27,
+    /// Nenhuma carta congelada com saldo, de um inadimplente, para cancelar.
+    NothingToCancel = 28,
+    /// Rodada nova só com outro sorteador, aprovado pelos membros.
+    SameBeacon = 29,
 }
 
 #[contracttype]
@@ -121,6 +145,8 @@ pub struct MemberInfo {
     pub defaulted: bool,
     /// Parte do fundo comum já antecipada por lance, descontada das próximas parcelas.
     pub prepaid: i128,
+    /// Quanto pôs no fundo comum: a parte de cada parcela paga e o lance que venceu.
+    pub contributed: i128,
 }
 
 #[contracttype]
@@ -131,9 +157,10 @@ pub enum Phase {
     Collecting,
     /// Fechada: espera a rodada do drand (número da rodada, sorteador gravado no fechamento).
     Drawing(u64, Address),
-    /// Todas as assembleias realizadas; falta o acerto final.
+    /// Todas as assembleias realizadas. Até o `deadline` do estado é a carência: ainda se
+    /// pagam parcelas atrasadas. Depois dela, qualquer um fecha o acerto final.
     Finished,
-    /// Sobra dividida entre quem pagou tudo.
+    /// Acerto fechado: cada membro com direito resgata a sua parte da sobra.
     Settled,
 }
 
@@ -142,11 +169,37 @@ pub enum Phase {
 pub struct State {
     /// Assembleia em andamento, a partir de 1 (0 antes do início).
     pub assembly: u32,
-    /// A partir de quando a assembleia pode ser fechada.
+    /// A partir de quando a assembleia pode ser fechada; na fase Finished, o fim da carência.
     pub deadline: u64,
     pub phase: Phase,
     /// Quando a assembleia em sorteio foi fechada (ou a rodada refixada).
     pub closed_at: u64,
+}
+
+/// Votos para um código e uma finalidade, com a época em que foram dados: votos de uma
+/// época anterior (antes de outra mudança de código) não contam.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VoteSet {
+    pub epoch: u32,
+    pub voters: Vec<Address>,
+}
+
+/// Como a sobra é dividida, fixado no acerto, em três faixas, nesta ordem:
+/// 1. cada um dos `pending` (pagou tudo e nunca foi contemplado) recebe até `refund`: o valor
+///    da carta, limitado ao que ele pôs no fundo comum (art. 31);
+/// 2. quem nunca foi contemplado e não pagou tudo recebe de volta o que pôs no fundo comum
+///    (art. 30), em proporção, até `restitution` no total;
+/// 3. o resto, em partes iguais entre os `paid_up` que pagaram tudo ou, se ninguém pagou tudo,
+///    na proporção das parcelas pagas (`installments` no total).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Settlement {
+    pub pending: u32,
+    pub refund: i128,
+    pub restitution: i128,
+    pub paid_up: u32,
+    pub installments: u32,
 }
 
 /// A carta de crédito, como o contrato `credit` a guarda.
@@ -174,9 +227,14 @@ enum DataKey {
     Invited(Address),
     Member(Address),
     Votes(u32, BytesN<32>),
-    /// A parte da sobra de cada membro que pagou tudo, fixada no acerto.
-    Share,
+    /// Conta as mudanças de código (atualização do grupo, troca do sorteador) e o início.
+    Epoch,
+    /// Alguém já entrou no grupo: daí em diante, mudança de código só com votos.
+    Opened,
+    Settlement,
+    /// Quanto da sobra cada membro já resgatou, e o total resgatado.
     Claimed(Address),
+    TotalClaimed,
 }
 
 #[contractclient(name = "VaultClient")]
@@ -198,6 +256,8 @@ pub trait CreditInterface {
     fn issue(env: Env, holder: Address, value: i128);
     fn freeze(env: Env, holder: Address);
     fn unfreeze(env: Env, holder: Address);
+    fn cancel(env: Env, holder: Address, refund: i128) -> i128;
+    fn cash_out(env: Env, holder: Address) -> i128;
     fn letter(env: Env, holder: Address) -> Option<Letter>;
 }
 
@@ -337,15 +397,36 @@ pub struct Upgraded {
 
 #[contractevent]
 pub struct GroupSettled {
-    pub share: i128,
-    pub members: u32,
+    pub pending: u32,
+    pub paid_up: u32,
+    /// A sobra no momento do acerto (o que aparecer depois também é dividido).
+    pub pool: i128,
+}
+
+/// Saldo de uma carta não usada pago em dinheiro ao titular, no fim do grupo (art. 31).
+#[contractevent]
+pub struct LetterCashedOut {
+    #[topic]
+    pub member: Address,
+    pub amount: i128,
 }
 
 #[contractevent]
 pub struct ShareClaimed {
     #[topic]
     pub member: Address,
-    pub share: i128,
+    pub amount: i128,
+}
+
+/// A carta de um inadimplente, cancelada depois da carência; o saldo dela entrou na sobra.
+#[contractevent]
+pub struct LetterCancelled {
+    #[topic]
+    pub member: Address,
+    /// Devolvido ao titular: o que ele pôs no fundo comum menos o que gastou da carta.
+    pub refunded: i128,
+    /// O resto do saldo, que entrou na sobra.
+    pub released: i128,
 }
 
 #[contract]
@@ -397,8 +478,25 @@ fn credit(env: &Env) -> CreditClient<'_> {
     CreditClient::new(env, &get::<Address>(env, &DataKey::Credit).unwrap())
 }
 
+fn epoch(env: &Env) -> u32 {
+    get(env, &DataKey::Epoch).unwrap_or(0)
+}
+
+/// Uma mudança de código aconteceu: os votos dados antes, para qualquer código, deixam de valer.
+fn bump_epoch(env: &Env) {
+    set(env, &DataKey::Epoch, &(epoch(env) + 1));
+}
+
+/// Quem votou neste código para esta finalidade, na época atual.
 fn votes(env: &Env, purpose: u32, hash: &BytesN<32>) -> Vec<Address> {
-    env.storage().persistent().get(&DataKey::Votes(purpose, hash.clone())).unwrap_or(Vec::new(env))
+    match env.storage().persistent().get::<_, VoteSet>(&DataKey::Votes(purpose, hash.clone())) {
+        Some(v) if v.epoch == epoch(env) => v.voters,
+        _ => Vec::new(env),
+    }
+}
+
+fn save_votes(env: &Env, purpose: u32, hash: &BytesN<32>, voters: &Vec<Address>) {
+    set_persistent(env, &DataKey::Votes(purpose, hash.clone()), &VoteSet { epoch: epoch(env), voters: voters.clone() });
 }
 
 fn check_purpose(purpose: u32) -> Result<(), GroupError> {
@@ -410,41 +508,55 @@ fn check_purpose(purpose: u32) -> Result<(), GroupError> {
 }
 
 /// Pagou todas as parcelas do grupo e não está inadimplente: tem parte na sobra (art. 32).
-fn paid_everything(env: &Env, p: &Params, m: &Address) -> bool {
-    let info = member(env, m).unwrap_or_default();
+fn paid_all(p: &Params, info: &MemberInfo) -> bool {
     info.paid >= p.assemblies && !info.defaulted
 }
 
-/// Membros que votam: os que não estão inadimplentes.
-fn active(env: &Env) -> Vec<Address> {
-    let mut out = Vec::new(env);
-    for m in members(env).iter() {
-        if !member(env, &m).unwrap_or_default().defaulted {
-            out.push_back(m);
-        }
+/// Quantas parcelas alguém precisa ter pago para estar em dia, nesta fase: todas as das
+/// assembleias já fechadas para pagamento.
+fn due(env: &Env, st: &State) -> u32 {
+    match st.phase {
+        Phase::NotStarted => 0,
+        Phase::Collecting => st.assembly - 1,
+        Phase::Drawing(..) => st.assembly,
+        Phase::Finished | Phase::Settled => params(env).assemblies,
     }
-    out
 }
 
-/// A maioria dos membros ativos aprovou este código para esta finalidade? Antes do início
-/// (cotas ainda abertas) nenhuma aprovação conta: ninguém aprova sozinho num grupo vazio.
+/// A carência depois da última assembleia já acabou (ou o acerto já foi fechado)?
+fn grace_over(env: &Env, st: &State) -> bool {
+    match st.phase {
+        Phase::Finished => env.ledger().timestamp() >= st.deadline,
+        Phase::Settled => true,
+        _ => false,
+    }
+}
+
+/// A maioria de todas as cotas aprovou este código para esta finalidade? Só votam membros
+/// não marcados como inadimplentes (salvo com o sorteio preso), mas a maioria é das cotas:
+/// marcar inadimplentes não baixa o número de votos necessários. Antes do início (cotas ainda
+/// abertas) nenhuma aprovação conta.
 fn approved(env: &Env, purpose: u32, hash: &BytesN<32>) -> bool {
-    if state(env).phase == Phase::NotStarted {
+    let st = state(env);
+    if st.phase == Phase::NotStarted {
         return false;
     }
-    let active = active(env);
+    // Com o sorteio preso, todas as cotas votam: senão, marcar inadimplentes (ninguém paga
+    // durante o sorteio) poderia deixar o grupo sem maioria possível para sair dele.
+    let stuck = draw_timed_out(env, &st);
     let mut count: u32 = 0;
     for v in votes(env, purpose, hash).iter() {
-        if active.contains(&v) {
+        if member(env, &v).is_some_and(|info| stuck || !info.defaulted) {
             count += 1;
         }
     }
-    count * 2 > active.len()
+    count * 2 > params(env).max_members
 }
 
-/// Os votos valem para uma mudança só: usados, somem.
+/// Os votos valem para uma mudança só: usados, somem, e a época muda.
 fn consume(env: &Env, purpose: u32, hash: &BytesN<32>) {
     env.storage().persistent().remove(&DataKey::Votes(purpose, hash.clone()));
+    bump_epoch(env);
 }
 
 /// A assembleia em sorteio esperou mais que DRAW_TIMEOUT_SECS pela rodada?
@@ -452,14 +564,91 @@ fn draw_timed_out(env: &Env, st: &State) -> bool {
     matches!(st.phase, Phase::Drawing(..)) && env.ledger().timestamp() >= st.closed_at + DRAW_TIMEOUT_SECS
 }
 
-/// Nada muda no grupo enquanto uma assembleia espera a rodada do sorteio, a não ser que a
-/// espera tenha passado do limite.
-fn no_pending_draw(env: &Env) -> Result<(), GroupError> {
-    let st = state(env);
-    if matches!(st.phase, Phase::Drawing(..)) && !draw_timed_out(env, &st) {
-        return Err(GroupError::WrongPhase);
+/// Alguém já entrou no grupo (mesmo que tenha sido removido depois)?
+fn opened(env: &Env) -> bool {
+    get(env, &DataKey::Opened).unwrap_or(false)
+}
+
+/// Quem pode pedir uma mudança de código (já aprovada pelos membros): o admin; e, com uma
+/// assembleia presa no sorteio além do limite de espera, qualquer um, para o grupo não
+/// depender do admin para sair do impasse. Devolve se o sorteio está preso.
+fn authorize_change(env: &Env, st: &State) -> Result<bool, GroupError> {
+    if matches!(st.phase, Phase::Drawing(..)) {
+        if !draw_timed_out(env, st) {
+            return Err(GroupError::WrongPhase);
+        }
+        return Ok(true);
     }
-    Ok(())
+    admin(env).require_auth();
+    Ok(false)
+}
+
+/// Pagou tudo e nunca foi contemplado: faixa 1 do acerto (art. 31).
+fn pending(p: &Params, info: &MemberInfo) -> bool {
+    paid_all(p, info) && !info.contemplated
+}
+
+/// Nunca foi contemplado e não pagou tudo: faixa 2 do acerto, o que pôs no fundo comum (art.
+/// 30).
+fn restitution_of(p: &Params, info: &MemberInfo) -> i128 {
+    if info.contemplated || paid_all(p, info) {
+        0
+    } else {
+        info.contributed
+    }
+}
+
+/// Tem alguma parte na sobra?
+fn has_share(p: &Params, s: &Settlement, info: &MemberInfo) -> bool {
+    pending(p, info) || restitution_of(p, info) > 0 || if s.paid_up > 0 { paid_all(p, info) } else { info.paid > 0 }
+}
+
+/// Quanto cabe ao membro de uma sobra que já somou `cumulative` (o que está no cofre mais o
+/// que já foi resgatado), somando as três faixas. Cresce com `cumulative`, e a soma de todos
+/// nunca passa dele.
+fn entitled(p: &Params, s: &Settlement, info: &MemberInfo, cumulative: i128) -> i128 {
+    let mut total = 0;
+    let first = s.refund * s.pending as i128;
+    if s.pending > 0 && pending(p, info) {
+        total += s.refund.min(cumulative / s.pending as i128);
+    }
+    let after_first = (cumulative - first).max(0);
+    let r = restitution_of(p, info);
+    if r > 0 && s.restitution > 0 {
+        total += after_first.min(s.restitution) * r / s.restitution;
+    }
+    let rest = (after_first - s.restitution).max(0);
+    if s.paid_up > 0 {
+        if paid_all(p, info) {
+            total += rest / s.paid_up as i128;
+        }
+    } else if s.installments > 0 {
+        total += rest * info.paid as i128 / s.installments as i128;
+    }
+    total
+}
+
+fn claimed(env: &Env, m: &Address) -> i128 {
+    env.storage().persistent().get(&DataKey::Claimed(m.clone())).unwrap_or(0)
+}
+
+/// Quanto o membro ainda pode resgatar: a parte dele de tudo o que a sobra já teve (o que
+/// está no cofre mais o que já foi resgatado), menos o que ele já resgatou. Se aparecer
+/// dinheiro depois do acerto (uma carta cancelada), a parte de cada um cresce junto.
+fn claimable(env: &Env, m: &Address) -> i128 {
+    let Some(s) = get::<Settlement>(env, &DataKey::Settlement) else {
+        return 0;
+    };
+    let Some(info) = member(env, m) else {
+        return 0;
+    };
+    let p = params(env);
+    if !has_share(&p, &s, &info) {
+        return 0;
+    }
+    let total_claimed: i128 = get(env, &DataKey::TotalClaimed).unwrap_or(0);
+    let cumulative = vault(env).settleable() + total_claimed;
+    entitled(&p, &s, &info, cumulative) - claimed(env, m)
 }
 
 /// Escolhe um índice em 0..n (n > 0) a partir do número aleatório da rodada, sem viés de
@@ -583,17 +772,19 @@ impl Group {
     }
 
     /// Escolhe o sorteador. Antes do primeiro membro, o admin escolhe livremente (é o primeiro
-    /// `ctg wire`); depois, só um contrato cujo código a maioria dos membros ativos aprovou
-    /// para esta finalidade, e os votos são consumidos. Mesmo endereço de novo: nada muda (o
-    /// wire repete os passos). Bloqueado enquanto uma assembleia espera a rodada do sorteio,
-    /// salvo se a espera passou do limite.
+    /// `ctg wire`); depois, só um contrato cujo código a maioria das cotas aprovou para esta
+    /// finalidade, e os votos são consumidos. Mesmo endereço de novo: nada muda (o wire repete
+    /// os passos). Bloqueado enquanto uma assembleia espera a rodada do sorteio, salvo se a
+    /// rodada não foi entregue em DRAW_TIMEOUT_SECS; aí qualquer um executa a troca aprovada.
     pub fn set_beacon(env: Env, beacon: Address) -> Result<(), GroupError> {
-        admin(&env).require_auth();
+        let st = state(&env);
+        authorize_change(&env, &st)?;
         if get::<Address>(&env, &DataKey::Beacon) == Some(beacon.clone()) {
             return Ok(());
         }
-        no_pending_draw(&env)?;
-        if !members(&env).is_empty() {
+        if !opened(&env) {
+            bump_epoch(&env);
+        } else {
             let hash = match beacon.executable() {
                 Some(Executable::Wasm(hash)) if approved(&env, PURPOSE_BEACON, &hash) => hash,
                 _ => return Err(GroupError::NotApproved),
@@ -642,6 +833,11 @@ impl Group {
         if !env.storage().persistent().has(&DataKey::Invited(member.clone())) {
             return Err(GroupError::NotInvited);
         }
+        // Sem sorteador ligado, o grupo nunca começaria: e, com alguém dentro, ligar um já
+        // exigiria votos, que antes do início não contam.
+        if get::<Address>(&env, &DataKey::Beacon).is_none() {
+            return Err(GroupError::NoBeacon);
+        }
         let mut list = members(&env);
         if list.len() >= params(&env).max_members {
             return Err(GroupError::GroupFull);
@@ -651,6 +847,7 @@ impl Group {
         }
         list.push_back(member.clone());
         set(&env, &DataKey::Members, &list);
+        set(&env, &DataKey::Opened, &true);
         save_member(&env, &member, &MemberInfo::default());
         Joined { member }.publish(&env);
         Ok(())
@@ -671,17 +868,25 @@ impl Group {
         }
         let deadline = env.ledger().timestamp() + p.period_secs;
         set(&env, &DataKey::State, &State { assembly: 1, deadline, phase: Phase::Collecting, closed_at: 0 });
+        // Votos dados antes do início (com as cotas ainda mudando) não valem depois dele.
+        bump_epoch(&env);
         Ok(())
     }
 
     /// Paga a próxima parcela devida: a da assembleia em andamento ou, para quem atrasou, a
-    /// mais antiga em aberto. A assinatura do membro cobre a chamada ao cofre e a transferência
-    /// do tBRL da conta dele. Quem estava inadimplente e quita o que devia sai da
-    /// inadimplência, e a carta dele, se houver, é descongelada (se o fundo cobrir o saldo).
+    /// mais antiga em aberto; depois da última assembleia, só até o fim da carência. A
+    /// assinatura do membro cobre a chamada ao cofre e a transferência do tBRL da conta dele.
+    /// Quem estava inadimplente e quita o que devia sai da inadimplência, e a carta dele, se
+    /// houver, é descongelada (o valor dela continuou reservado).
     pub fn pay(env: Env, member: Address) -> Result<(), GroupError> {
         member.require_auth();
         let st = state(&env);
-        if st.phase != Phase::Collecting {
+        let open = match st.phase {
+            Phase::Collecting => true,
+            Phase::Finished => env.ledger().timestamp() < st.deadline,
+            _ => false,
+        };
+        if !open {
             return Err(GroupError::WrongPhase);
         }
         let mut info = self::member(&env, &member).ok_or(GroupError::NotMember)?;
@@ -696,8 +901,9 @@ impl Group {
         let reserve_fund = p.installment * p.reserve_bps as i128 / 10_000;
         info.prepaid -= from_prepaid;
         info.paid = installment;
+        info.contributed += common;
         // Em dia: nenhuma parcela de assembleia já encerrada em aberto.
-        let regularized = info.defaulted && info.paid + 1 >= st.assembly;
+        let regularized = info.defaulted && info.paid >= due(&env, &st);
         if regularized {
             info.defaulted = false;
         }
@@ -705,17 +911,10 @@ impl Group {
         vault(&env).deposit(&member, &common, &reserve_fund, &fee);
         Paid { installment, member: member.clone(), common }.publish(&env);
         if regularized {
-            let mut unfrozen = false;
-            if let Some(letter) = credit(&env).letter(&member) {
-                if letter.frozen {
-                    let remaining = letter.value - letter.spent;
-                    if remaining > 0 {
-                        authorize_reserve(&env, &member, remaining);
-                    }
-                    unfrozen = credit(&env).try_unfreeze(&member).is_ok();
-                }
+            if info.contemplated {
+                credit(&env).unfreeze(&member);
             }
-            Regularized { member, letter_unfrozen: unfrozen }.publish(&env);
+            Regularized { member, letter_unfrozen: info.contemplated }.publish(&env);
         }
         Ok(())
     }
@@ -801,18 +1000,24 @@ impl Group {
         Ok(round)
     }
 
-    /// Se a rodada fixada não foi entregue em DRAW_TIMEOUT_SECS, qualquer um fixa uma nova
-    /// rodada futura, com o sorteador vigente (que, depois do limite, pode ter sido trocado).
+    /// Se a rodada fixada não foi entregue em DRAW_TIMEOUT_SECS e os membros aprovaram outro
+    /// sorteador (`set_beacon`), qualquer um fixa uma nova rodada futura com ele. Com o mesmo
+    /// sorteador, ou outro endereço com o mesmo código, não: a rodada antiga pode já ser
+    /// pública (basta alguém chamar o `assemble`), e uma rodada nova seria um sorteio refeito.
     pub fn retry_draw(env: Env) -> Result<u64, GroupError> {
         let mut st = state(&env);
-        if !matches!(st.phase, Phase::Drawing(..)) {
-            return Err(GroupError::WrongPhase);
-        }
+        let recorded = match &st.phase {
+            Phase::Drawing(_, b) => b.clone(),
+            _ => return Err(GroupError::WrongPhase),
+        };
         if !draw_timed_out(&env, &st) {
             return Err(GroupError::TooEarly);
         }
         let now = env.ledger().timestamp();
         let beacon: Address = get(&env, &DataKey::Beacon).ok_or(GroupError::NoBeacon)?;
+        if beacon == recorded || beacon.executable() == recorded.executable() {
+            return Err(GroupError::SameBeacon);
+        }
         let round = BeaconClient::new(&env, &beacon).round_at(&now) + DRAW_DELAY_ROUNDS;
         st.phase = Phase::Drawing(round, beacon.clone());
         st.closed_at = now;
@@ -836,9 +1041,18 @@ impl Group {
         let p = params(&env);
         let vault = vault(&env);
         let mut winners = Vec::new(&env);
-        // Vagas por assembleia: as cotas divididas pelas assembleias (4 cotas em 2: 2 vagas),
-        // para todos serem contemplados até o fim do grupo, se houver dinheiro.
-        let slots = p.max_members.div_ceil(p.assemblies);
+        // Vagas: quem falta contemplar dividido pelas assembleias que faltam (4 cotas em 2: 2
+        // vagas), até MAX_SLOTS. Uma vaga perdida por falta de dinheiro volta nas seguintes.
+        let mut waiting: u32 = 0;
+        for m in members(&env).iter() {
+            if !member(&env, &m).unwrap().contemplated {
+                waiting += 1;
+            }
+        }
+        let slots = waiting.div_ceil(p.assemblies - st.assembly + 1).min(MAX_SLOTS);
+        // O lance sempre tem a sua vaga depois do sorteio, se houver dinheiro (com uma vaga só
+        // por assembleia, senão nenhum lance venceria).
+        let bid_room = slots.max(2).min(MAX_SLOTS);
 
         // 1. Sorteio.
         draw(&env, st.assembly, &randomness, 0, &mut winners, &p, &vault);
@@ -847,7 +1061,7 @@ impl Group {
         // O valor de cada lance vem do próprio grupo (o cofre guarda o mesmo), sem uma chamada
         // ao cofre por lance.
         let bids: Map<Address, i128> = get(&env, &DataKey::Bidders).unwrap();
-        if winners.len() < slots {
+        if winners.len() < bid_room {
             let mut best: i128 = 0;
             let mut tied = Vec::new(&env);
             for (b, amount) in bids.iter() {
@@ -868,6 +1082,7 @@ impl Group {
                     vault.commit_bid(&w);
                     let mut info = member(&env, &w).unwrap();
                     info.prepaid += best;
+                    info.contributed += best;
                     save_member(&env, &w, &info);
                     contemplate(&env, st.assembly, &w, p.credit_value, Symbol::new(&env, "lance"));
                     winners.push_back(w);
@@ -888,6 +1103,9 @@ impl Group {
         set(&env, &DataKey::Bidders, &Map::<Address, i128>::new(&env));
 
         AssemblyHeld { assembly: st.assembly, randomness }.publish(&env);
+        // Votos valem dentro de uma assembleia: os que ninguém usou não ficam guardados para
+        // sempre.
+        bump_epoch(&env);
         if cfg!(feature = "v2") {
             AssemblySummary { assembly: st.assembly, contemplated: winners.len() }.publish(&env);
         }
@@ -896,6 +1114,8 @@ impl Group {
             st.deadline = env.ledger().timestamp() + p.period_secs;
             st.phase = Phase::Collecting;
         } else {
+            // Carência de um período para as parcelas atrasadas, antes do acerto.
+            st.deadline = env.ledger().timestamp() + p.period_secs;
             st.phase = Phase::Finished;
         }
         set(&env, &DataKey::State, &st);
@@ -903,58 +1123,134 @@ impl Group {
     }
 
     /// Marca como inadimplente quem não pagou uma assembleia já encerrada para pagamento.
-    /// Qualquer um chama. A carta do inadimplente é congelada, mesmo usada em parte, e o que
-    /// restava reservado volta ao fundo comum livre.
+    /// Qualquer um chama. A carta do inadimplente é congelada, mesmo usada em parte; o saldo
+    /// dela continua reservado, para ele, até ele pagar o que deve ou até o fim do grupo.
     pub fn mark_default(env: Env, member: Address) -> Result<(), GroupError> {
         let st = state(&env);
+        if st.phase == Phase::NotStarted {
+            return Err(GroupError::NotStarted);
+        }
         let mut info = self::member(&env, &member).ok_or(GroupError::NotMember)?;
-        let due = match st.phase {
-            Phase::NotStarted => return Err(GroupError::NotStarted),
-            Phase::Collecting => st.assembly - 1,
-            Phase::Drawing(..) => st.assembly,
-            Phase::Finished | Phase::Settled => params(&env).assemblies,
-        };
-        if info.defaulted || info.paid >= due {
+        if info.defaulted || info.paid >= due(&env, &st) {
             return Err(GroupError::NotInDefault);
         }
         info.defaulted = true;
         save_member(&env, &member, &info);
-        let frozen = info.contemplated && credit(&env).try_freeze(&member).is_ok();
-        Defaulted { member, letter_frozen: frozen }.publish(&env);
+        if info.contemplated {
+            credit(&env).freeze(&member);
+        }
+        Defaulted { member, letter_frozen: info.contemplated }.publish(&env);
         Ok(())
     }
 
-    /// Acerto final do grupo encerrado (Lei 11.795/2008, art. 32): fixa a parte de cada um que
-    /// pagou todas as parcelas e não está inadimplente, em partes iguais do fundo de reserva
-    /// e do fundo comum que sobrou. Qualquer um chama, uma vez; cada membro resgata a sua com
-    /// `claim_share`. Cartas ainda não usadas continuam reservadas e valendo. Inadimplências
-    /// precisam ser marcadas antes: o que uma carta congelada liberar depois fica no cofre.
-    /// Devolve a parte de cada um.
-    pub fn settle(env: Env) -> Result<i128, GroupError> {
+    /// Depois da carência, cancela a carta de um contemplado que não pagou todas as parcelas
+    /// (marcando-o inadimplente, se ninguém tinha marcado). Do saldo da carta, ele recebe de
+    /// volta o que pôs no fundo comum menos o que já gastou; o resto sai da reserva e entra na
+    /// sobra, dividida no acerto (antes ou depois dele: a parte de cada um acompanha). Qualquer
+    /// um chama. Devolve o valor que entrou na sobra.
+    pub fn cancel_letter(env: Env, member: Address) -> Result<i128, GroupError> {
+        let st = state(&env);
+        if !grace_over(&env, &st) {
+            return Err(GroupError::TooEarly);
+        }
+        let mut info = self::member(&env, &member).ok_or(GroupError::NotMember)?;
+        if !info.contemplated {
+            return Err(GroupError::NothingToCancel);
+        }
+        if !info.defaulted {
+            // Contemplado que não pagou tudo e nunca foi marcado: marca e congela agora.
+            if paid_all(&params(&env), &info) {
+                return Err(GroupError::NothingToCancel);
+            }
+            info.defaulted = true;
+            save_member(&env, &member, &info);
+            credit(&env).freeze(&member);
+            Defaulted { member: member.clone(), letter_frozen: true }.publish(&env);
+        }
+        let (spent, remaining) = match credit(&env).letter(&member) {
+            Some(l) if l.frozen && l.value > l.spent => (l.spent, l.value - l.spent),
+            _ => return Err(GroupError::NothingToCancel),
+        };
+        // Ele recebe de volta o que pôs no fundo comum menos o que já gastou da carta (como
+        // quem nunca foi contemplado recebe o que pôs); só o resto do saldo vai para a sobra.
+        let refund = (info.contributed - spent).max(0);
+        let released = credit(&env).cancel(&member, &refund);
+        LetterCancelled { member, refunded: remaining - released, released }.publish(&env);
+        Ok(released)
+    }
+
+    /// Acerto final do grupo encerrado (Lei 11.795/2008, arts. 30 a 32), depois da carência.
+    /// Fixa como a sobra (o fundo de reserva e o fundo comum livre) é dividida, em três
+    /// faixas (ver `Settlement`): quem pagou tudo e nunca foi contemplado recebe primeiro o
+    /// valor da carta em dinheiro; quem nunca foi contemplado e não pagou tudo recebe de volta
+    /// o que pôs no fundo comum; o resto, em partes iguais entre quem pagou tudo (ou, se
+    /// ninguém pagou tudo, na proporção das parcelas pagas). Qualquer um chama, uma vez; cada
+    /// membro resgata a sua parte com `claim_share`, e dinheiro que entrar na sobra depois
+    /// (uma carta cancelada) também é dividido.
+    pub fn settle(env: Env) -> Result<Settlement, GroupError> {
         let mut st = state(&env);
         if st.phase != Phase::Finished {
             return Err(GroupError::WrongPhase);
         }
-        let p = params(&env);
-        let mut paid_up: u32 = 0;
-        for m in members(&env).iter() {
-            if paid_everything(&env, &p, &m) {
-                paid_up += 1;
-            }
+        if !grace_over(&env, &st) {
+            return Err(GroupError::TooEarly);
         }
-        if paid_up == 0 {
+        let p = params(&env);
+        let mut s = Settlement {
+            pending: 0,
+            refund: p.credit_value.min(p.installment * p.assemblies as i128),
+            restitution: 0,
+            paid_up: 0,
+            installments: 0,
+        };
+        for m in members(&env).iter() {
+            let info = member(&env, &m).unwrap_or_default();
+            if paid_all(&p, &info) {
+                s.paid_up += 1;
+            }
+            if pending(&p, &info) {
+                s.pending += 1;
+            }
+            s.restitution += restitution_of(&p, &info);
+            s.installments += info.paid;
+        }
+        if s.installments == 0 {
             return Err(GroupError::NothingToSettle);
         }
-        let share = vault(&env).settleable() / paid_up as i128;
-        set(&env, &DataKey::Share, &share);
+        set(&env, &DataKey::Settlement, &s);
         st.phase = Phase::Settled;
         set(&env, &DataKey::State, &st);
-        GroupSettled { share, members: paid_up }.publish(&env);
-        Ok(share)
+        // Votos dados antes do acerto não valem depois dele.
+        bump_epoch(&env);
+        let pool = vault(&env).settleable();
+        GroupSettled { pending: s.pending, paid_up: s.paid_up, pool }.publish(&env);
+        Ok(s)
     }
 
-    /// Paga a um membro que pagou tudo a parte dele da sobra, uma vez só. Qualquer um chama
-    /// (o dinheiro vai sempre para o membro).
+    /// Depois da carência, quem tem carta e pagou todas as parcelas pode receber em dinheiro o
+    /// saldo que não usou (art. 31, I): sai da reserva da carta dele, sem mexer na sobra. Só o
+    /// titular pede. Devolve o valor pago.
+    pub fn cash_out_letter(env: Env, member: Address) -> Result<i128, GroupError> {
+        member.require_auth();
+        if !grace_over(&env, &state(&env)) {
+            return Err(GroupError::TooEarly);
+        }
+        let info = self::member(&env, &member).ok_or(GroupError::NotMember)?;
+        if !paid_all(&params(&env), &info) {
+            return Err(GroupError::NotPaid);
+        }
+        match credit(&env).letter(&member) {
+            Some(l) if !l.frozen && l.value > l.spent => {}
+            _ => return Err(GroupError::NothingToCancel),
+        }
+        let amount = credit(&env).cash_out(&member);
+        LetterCashedOut { member, amount }.publish(&env);
+        Ok(amount)
+    }
+
+    /// Paga a um membro com direito a parte dele da sobra que ainda não resgatou. Qualquer um
+    /// chama (o dinheiro vai sempre para o membro). Pode ser chamado de novo se entrar mais
+    /// dinheiro na sobra. Devolve o valor pago.
     pub fn claim_share(env: Env, member: Address) -> Result<i128, GroupError> {
         if state(&env).phase != Phase::Settled {
             return Err(GroupError::WrongPhase);
@@ -962,29 +1258,36 @@ impl Group {
         if self::member(&env, &member).is_none() {
             return Err(GroupError::NotMember);
         }
-        if !paid_everything(&env, &params(&env), &member) {
+        let s: Settlement = get(&env, &DataKey::Settlement).unwrap();
+        let info = self::member(&env, &member).unwrap();
+        if !has_share(&params(&env), &s, &info) {
             return Err(GroupError::NotPaid);
         }
-        let key = DataKey::Claimed(member.clone());
-        if env.storage().persistent().has(&key) {
+        let amount = claimable(&env, &member);
+        if amount <= 0 {
             return Err(GroupError::AlreadyClaimed);
         }
-        set_persistent(&env, &key, &true);
-        let share: i128 = get(&env, &DataKey::Share).unwrap_or(0);
-        if share > 0 {
-            vault(&env).settle_to(&member, &share);
-        }
-        ShareClaimed { member, share }.publish(&env);
-        Ok(share)
+        set_persistent(&env, &DataKey::Claimed(member.clone()), &(claimed(&env, &member) + amount));
+        let total: i128 = get(&env, &DataKey::TotalClaimed).unwrap_or(0);
+        set(&env, &DataKey::TotalClaimed, &(total + amount));
+        vault(&env).settle_to(&member, &amount);
+        ShareClaimed { member, amount }.publish(&env);
+        Ok(amount)
     }
 
-    /// A parte da sobra de cada membro que pagou tudo (0 antes do acerto).
-    pub fn share(env: Env) -> i128 {
-        get(&env, &DataKey::Share).unwrap_or(0)
+    /// Quanto o membro pode resgatar agora (0 antes do acerto ou sem direito).
+    pub fn claimable(env: Env, member: Address) -> i128 {
+        claimable(&env, &member)
     }
 
-    pub fn has_claimed(env: Env, member: Address) -> bool {
-        env.storage().persistent().has(&DataKey::Claimed(member))
+    /// Quanto o membro já resgatou da sobra.
+    pub fn claimed(env: Env, member: Address) -> i128 {
+        claimed(&env, &member)
+    }
+
+    /// Como a sobra é dividida (depois do acerto).
+    pub fn settlement(env: Env) -> Option<Settlement> {
+        get(&env, &DataKey::Settlement)
     }
 
     /// Voto de um membro ativo a favor de um código (hash do WASM) para uma finalidade:
@@ -993,7 +1296,7 @@ impl Group {
         member.require_auth();
         check_purpose(purpose)?;
         let info = self::member(&env, &member).ok_or(GroupError::NotMember)?;
-        if info.defaulted {
+        if info.defaulted && !draw_timed_out(&env, &state(&env)) {
             return Err(GroupError::Defaulted);
         }
         let mut v = votes(&env, purpose, &hash);
@@ -1001,7 +1304,7 @@ impl Group {
             return Err(GroupError::AlreadyVoted);
         }
         v.push_back(member.clone());
-        set_persistent(&env, &DataKey::Votes(purpose, hash.clone()), &v);
+        save_votes(&env, purpose, &hash, &v);
         CodeVote { purpose, hash, member, approve: true }.publish(&env);
         Ok(())
     }
@@ -1013,33 +1316,55 @@ impl Group {
         let mut v = votes(&env, purpose, &hash);
         let i = v.first_index_of(&member).ok_or(GroupError::NotVoted)?;
         v.remove(i);
-        set_persistent(&env, &DataKey::Votes(purpose, hash.clone()), &v);
+        save_votes(&env, purpose, &hash, &v);
         CodeVote { purpose, hash, member, approve: false }.publish(&env);
         Ok(())
     }
 
-    /// A maioria dos membros ativos aprovou este código para esta finalidade?
+    /// A maioria das cotas aprovou este código para esta finalidade, na época atual?
     pub fn is_approved(env: Env, purpose: u32, hash: BytesN<32>) -> bool {
         approved(&env, purpose, &hash)
     }
 
+    /// Quantos votos estão guardados para este código e esta finalidade, na época atual (os de
+    /// quem ficou inadimplente depois de votar continuam guardados, mas não contam na aprovação).
     pub fn votes(env: Env, purpose: u32, hash: BytesN<32>) -> u32 {
         votes(&env, purpose, &hash).len()
     }
 
-    /// Troca o código do grupo, no mesmo endereço e com o mesmo estado. Só o admin pede, e
-    /// só para um código aprovado pelos membros para essa finalidade; os votos são consumidos.
-    /// Antes do primeiro membro, o admin troca sozinho. Bloqueado enquanto uma assembleia
-    /// espera a rodada do sorteio. Voltar a versão é outra troca, com votos novos. É o que o
-    /// `ctg upgrade group` chama.
+    /// Quantas mudanças de código já aconteceram (votos de antes delas não contam).
+    pub fn epoch(env: Env) -> u32 {
+        epoch(&env)
+    }
+
+    /// Troca o código do grupo, no mesmo endereço e com o mesmo estado. O admin pede, e só
+    /// para um código aprovado pela maioria das cotas para essa finalidade; os votos são
+    /// consumidos. Antes do primeiro membro, o admin troca sozinho. Enquanto uma assembleia
+    /// espera a rodada do sorteio, não; se a rodada não for entregue em DRAW_TIMEOUT_SECS
+    /// (o sorteio falha sempre, por exemplo), qualquer um executa a atualização aprovada, e ela
+    /// fixa junto uma rodada nova, futura. Voltar a versão é outra troca, com votos novos. É o
+    /// que o `ctg upgrade group` chama.
     pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), GroupError> {
-        admin(&env).require_auth();
-        no_pending_draw(&env)?;
-        if !members(&env).is_empty() {
+        let mut st = state(&env);
+        let stuck = authorize_change(&env, &st)?;
+        if !opened(&env) {
+            bump_epoch(&env);
+        } else {
             if !approved(&env, PURPOSE_UPGRADE, &new_wasm_hash) {
                 return Err(GroupError::NotApproved);
             }
             consume(&env, PURPOSE_UPGRADE, &new_wasm_hash);
+        }
+        if stuck {
+            // Sorteio preso além do limite: o código novo sorteia com uma rodada nova, futura,
+            // e nunca com o número da rodada antiga, que já pode ser público.
+            let now = env.ledger().timestamp();
+            let beacon: Address = get(&env, &DataKey::Beacon).ok_or(GroupError::NoBeacon)?;
+            let round = BeaconClient::new(&env, &beacon).round_at(&now) + DRAW_DELAY_ROUNDS;
+            st.phase = Phase::Drawing(round, beacon.clone());
+            st.closed_at = now;
+            set(&env, &DataKey::State, &st);
+            DrawRetried { assembly: st.assembly, round, beacon }.publish(&env);
         }
         env.deployer().update_current_contract_wasm(new_wasm_hash.clone());
         Upgraded { hash: new_wasm_hash }.publish(&env);

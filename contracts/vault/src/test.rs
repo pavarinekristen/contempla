@@ -65,10 +65,20 @@ fn impostor_cannot_deposit_escrow_or_move_bids() {
     let t = setup();
     let golpe = Address::generate(&t.env);
     let m = t.bid(50);
-    t.only(&golpe, "deposit", (&golpe, 1_i128, 0_i128, 0_i128).into_val(&t.env));
-    assert!(t.vault.try_deposit(&golpe, &1, &0, &0).is_err());
-    t.only(&golpe, "escrow_bid", (&golpe, 1_i128).into_val(&t.env));
-    assert!(t.vault.try_escrow_bid(&golpe, &1).is_err());
+    // O impostor tem saldo e assina a própria transferência: só a checagem do grupo o barra.
+    t.env.mock_all_auths();
+    t.brl.mint(&golpe, &100);
+    for f in ["deposit", "escrow_bid"] {
+        // A assinatura do impostor cobre a transferência do tBRL dele para o cofre (uma
+        // autorização para a chamada interna), mas não a do grupo, que o cofre exige.
+        t.env.mock_auths(&[MockAuth {
+            address: &golpe,
+            invoke: &MockAuthInvoke { contract: &t.brl.address, fn_name: "transfer", args: (&golpe, &t.vault.address, 1_i128).into_val(&t.env), sub_invokes: &[] },
+        }]);
+        let failed = if f == "deposit" { t.vault.try_deposit(&golpe, &1, &0, &0).is_err() } else { t.vault.try_escrow_bid(&golpe, &1).is_err() };
+        assert!(failed, "{f}");
+    }
+    assert_eq!(t.brl.balance(&golpe), 100);
     t.only(&golpe, "refund_bid", (&m,).into_val(&t.env));
     assert!(t.vault.try_refund_bid(&m).is_err());
     t.only(&golpe, "commit_bid", (&m,).into_val(&t.env));
@@ -131,12 +141,13 @@ fn reserve_needs_both_credit_and_group() {
 }
 
 #[test]
-fn reserve_is_at_most_the_credit_value_and_fits_the_common_fund() {
+fn reserve_is_exactly_the_credit_value_and_fits_the_common_fund() {
     let t = setup();
     t.member_deposits(CARTA + 500);
     t.env.mock_all_auths();
     let h = Address::generate(&t.env);
     assert_eq!(t.vault.try_reserve(&h, &(CARTA + 1)), Err(Ok(VaultError::WrongValue)));
+    assert_eq!(t.vault.try_reserve(&h, &(CARTA - 1)), Err(Ok(VaultError::WrongValue)));
     assert_eq!(t.vault.try_reserve(&h, &0), Err(Ok(VaultError::WrongValue)));
     t.vault.reserve(&h, &CARTA);
     // Sobram 500 livres: uma segunda carta não cabe (Lei 11.795/2008, art. 23).
@@ -146,9 +157,7 @@ fn reserve_is_at_most_the_credit_value_and_fits_the_common_fund() {
     t.bid(600);
     t.env.mock_all_auths();
     assert_eq!(t.vault.try_reserve(&h, &CARTA), Err(Ok(VaultError::InsufficientCommon)));
-    // O saldo de uma carta descongelada (menos que o valor cheio) cabe nos 500 livres.
-    t.vault.reserve(&h, &500);
-    assert_eq!(t.vault.available(), 0);
+    assert_eq!(t.vault.available(), 500);
 }
 
 #[test]
@@ -172,10 +181,10 @@ fn release_only_by_credit_and_up_to_reserved() {
 #[test]
 fn settle_to_only_by_group_reserve_fund_first_never_the_reserved_or_the_fee() {
     let t = setup();
-    t.member_deposits(CARTA); // 1.000 de fundo comum, 20 de reserva, 10 de taxa
+    t.member_deposits(CARTA + 400); // 1.400 de fundo comum, 20 de reserva, 10 de taxa
     t.env.mock_all_auths();
     let h = Address::generate(&t.env);
-    t.vault.reserve(&h, &600);
+    t.vault.reserve(&h, &CARTA);
     assert_eq!(t.vault.settleable(), 20 + 400);
     let m = Address::generate(&t.env);
     t.only(&t.credit, "settle_to", (&m, 10_i128).into_val(&t.env));
@@ -187,7 +196,7 @@ fn settle_to_only_by_group_reserve_fund_first_never_the_reserved_or_the_fee() {
     assert_eq!(t.brl.balance(&m), 50);
     let b = t.vault.buckets();
     // 20 do fundo de reserva primeiro, 30 do fundo comum livre; reservado e taxa intactos.
-    assert_eq!((b.reserve_fund, b.common, b.reserved, b.fee), (0, CARTA - 30, 600, 10));
+    assert_eq!((b.reserve_fund, b.common, b.reserved, b.fee), (0, CARTA + 400 - 30, CARTA, 10));
 }
 
 #[test]

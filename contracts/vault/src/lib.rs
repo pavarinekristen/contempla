@@ -5,11 +5,11 @@
 //! - reservado: a parte do fundo comum já prometida a cartas emitidas e ainda não gasta;
 //! - fundo de reserva e taxa de administração, separados do fundo comum (Lei 11.795/2008,
 //!   art. 27);
-//! - lances: o dinheiro dos lances da assembleia em andamento, devolvido a quem perde.
+//! - lances: o dinheiro dos lances em custódia, até a assembleia ou até quem perdeu retirar.
 //!
 //! Só o grupo deposita, mexe nos lances e faz o acerto final; só a carta de crédito, com a
-//! assinatura do grupo, reserva valor, e só ela paga a loja (até o reservado) ou devolve a
-//! reserva de uma carta congelada. tBRL mandado direto para o endereço do cofre não entra em
+//! assinatura do grupo, reserva o valor de uma carta, e só ela paga a loja (até o reservado)
+//! ou devolve a reserva de uma carta cancelada. tBRL mandado direto para o endereço do cofre não entra em
 //! balde nenhum. O cofre não tem função de atualização: o código que guarda o dinheiro não
 //! muda depois do deploy.
 
@@ -27,7 +27,7 @@ pub enum VaultError {
     AlreadySet = 1,
     /// O cofre ainda não foi ligado (falta o `ctg wire`).
     NotWired = 2,
-    /// A reserva tem de ser maior que zero e no máximo o valor da carta.
+    /// A reserva tem de ser exatamente o valor da carta.
     WrongValue = 3,
     /// O fundo comum livre não cobre a carta (Lei 11.795/2008, art. 23).
     InsufficientCommon = 4,
@@ -229,15 +229,14 @@ impl Vault {
         Ok(amount)
     }
 
-    /// Reserva no fundo comum o valor de uma carta (na emissão) ou o que resta dela (quando a
-    /// carta é descongelada). Exige duas assinaturas: a da carta, que chama, e a do grupo, que
-    /// autorizou antes (`authorize_as_current_contract`). Nunca mais que o valor da carta, e só
-    /// o que o fundo comum livre cobre.
+    /// Reserva no fundo comum o valor de uma carta, na emissão. Exige duas assinaturas: a da
+    /// carta, que chama, e a do grupo, que autorizou antes (`authorize_as_current_contract`).
+    /// Só exatamente o valor da carta, e só se o fundo comum livre cobrir.
     pub fn reserve(env: Env, holder: Address, amount: i128) -> Result<(), VaultError> {
         credit(&env)?.require_auth();
         group(&env)?.require_auth();
         let value: i128 = get(&env, &DataKey::CreditValue).unwrap();
-        if amount <= 0 || amount > value {
+        if amount != value {
             return Err(VaultError::WrongValue);
         }
         let mut b = buckets(&env);
@@ -250,7 +249,8 @@ impl Vault {
         Ok(())
     }
 
-    /// Paga a loja em nome de uma carta. Só a carta chama, e só até o valor reservado.
+    /// Paga em nome de uma carta: a loja, na compra, ou o titular, quando o saldo não usado
+    /// vira dinheiro no fim do grupo. Só a carta chama, e só até o valor reservado.
     pub fn pay_seller(env: Env, store: Address, amount: i128) -> Result<(), VaultError> {
         credit(&env)?.require_auth();
         positive(amount)?;
@@ -266,8 +266,8 @@ impl Vault {
         Ok(())
     }
 
-    /// Devolve ao fundo comum livre o que estava reservado para uma carta congelada. Só a
-    /// carta chama (no congelamento, que só o grupo pede), e só até o reservado.
+    /// Devolve ao fundo comum livre o que estava reservado para uma carta cancelada. Só a
+    /// carta chama (no cancelamento, que só o grupo pede), e só até o reservado.
     pub fn release(env: Env, holder: Address, amount: i128) -> Result<(), VaultError> {
         credit(&env)?.require_auth();
         positive(amount)?;

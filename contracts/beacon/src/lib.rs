@@ -82,6 +82,9 @@ impl Beacon {
     /// `point` é a assinatura descomprimida (x || y, 96 bytes); o drand a publica comprimida,
     /// em 48 bytes, e `scripts/drand-round.mjs` faz a conversão.
     pub fn verify(env: Env, round: u64, point: BytesN<96>) -> Result<BytesN<32>, BeaconError> {
+        // Cada sorteio estende o prazo de vida do sorteador (instância e código), para ele não
+        // ser arquivado entre assembleias.
+        env.storage().instance().extend_ttl(TTL_THRESHOLD, TTL_BUMP);
         let raw = point.to_array();
         if !is_valid_g1(&env, &raw) {
             return Err(BeaconError::MalformedPoint);
@@ -128,6 +131,10 @@ impl Beacon {
         }
     }
 }
+
+/// Prazo de vida estendido a cada sorteio: 120 dias, renovado quando faltar menos de 119.
+const TTL_BUMP: u32 = 120 * 17_280;
+const TTL_THRESHOLD: u32 = TTL_BUMP - 17_280;
 
 pub fn publication_time(round: u64) -> u64 {
     GENESIS_TIME.saturating_add(round.saturating_sub(1).saturating_mul(PERIOD))

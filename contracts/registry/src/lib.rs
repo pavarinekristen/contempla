@@ -56,8 +56,16 @@ impl Registry {
         Revoked { store }.publish(&env);
     }
 
+    /// A loja está credenciada? Cada consulta (a carta consulta a cada compra) estende o prazo
+    /// de vida do cadastro e da loja, para não serem arquivados enquanto estão em uso.
     pub fn is_accredited(env: Env, store: Address) -> bool {
-        env.storage().persistent().has(&DataKey::Store(store))
+        let key = DataKey::Store(store);
+        let has = env.storage().persistent().has(&key);
+        if has {
+            env.storage().persistent().extend_ttl(&key, THRESHOLD, BUMP);
+        }
+        env.storage().instance().extend_ttl(THRESHOLD, BUMP);
+        has
     }
 
     pub fn category_of(env: Env, store: Address) -> Option<Symbol> {

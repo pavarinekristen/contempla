@@ -89,7 +89,7 @@ impl Ctx {
 }
 
 #[test]
-fn only_group_issues_freezes_and_unfreezes() {
+fn only_group_issues_freezes_unfreezes_and_cancels() {
     let t = setup();
     let golpe = Address::generate(&t.env);
     let ana = Address::generate(&t.env);
@@ -100,15 +100,29 @@ fn only_group_issues_freezes_and_unfreezes() {
     assert!(t.credit.try_issue(&ana, &CARTA).is_err());
     assert_eq!(t.credit.letter(&ana), None);
     t.issue(&ana);
-    for f in ["freeze", "unfreeze"] {
+    for f in ["freeze", "unfreeze", "cancel"] {
         t.env.mock_auths(&[MockAuth {
             address: &golpe,
             invoke: &MockAuthInvoke { contract: &t.credit.address, fn_name: f, args: (&ana,).into_val(&t.env), sub_invokes: &[] },
         }]);
-        let r = if f == "freeze" { t.credit.try_freeze(&ana) } else { t.credit.try_unfreeze(&ana) };
-        assert!(r.is_err(), "{f}");
+        let failed = match f {
+            "freeze" => t.credit.try_freeze(&ana).is_err(),
+            "unfreeze" => t.credit.try_unfreeze(&ana).is_err(),
+            _ => t.credit.try_cancel(&ana, &0).is_err(),
+        };
+        assert!(failed, "{f}");
     }
-    assert!(!t.credit.letter(&ana).unwrap().frozen);
+    assert_eq!(t.credit.letter(&ana).unwrap(), Letter { value: CARTA, spent: 0, frozen: false });
+    // Com a carta congelada pelo grupo, o impostor também não a cancela.
+    t.env.mock_all_auths();
+    t.credit.freeze(&ana);
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &t.credit.address, fn_name: "cancel", args: (&ana, 0_i128).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.credit.try_cancel(&ana, &0).is_err());
+    assert_eq!(t.credit.letter(&ana).unwrap(), Letter { value: CARTA, spent: 0, frozen: true });
+    assert_eq!(t.vault.buckets().reserved, CARTA);
 }
 
 #[test]
@@ -169,28 +183,71 @@ fn redeem_up_to_the_letter_value() {
 }
 
 #[test]
-fn freezing_releases_what_is_left_even_of_a_used_letter_and_unfreezing_reserves_it_again() {
+fn freezing_keeps_the_reservation_unfreezing_restores_use_and_cancel_releases_the_rest() {
     let t = setup();
     let ana = Address::generate(&t.env);
     t.issue(&ana);
     t.env.mock_all_auths();
     t.credit.redeem(&ana, &t.loja, &300);
     assert_eq!(t.vault.buckets().reserved, CARTA - 300);
-    // Usada em parte, a carta ainda congela; os 700 que restavam voltam ao fundo livre.
+    // Usada em parte, a carta ainda congela; os 700 continuam reservados para a Ana.
     t.credit.freeze(&ana);
     assert!(t.credit.letter(&ana).unwrap().frozen);
-    assert_eq!(t.vault.buckets().reserved, 0);
+    assert_eq!(t.vault.buckets().reserved, CARTA - 300);
     assert_eq!(t.credit.try_redeem(&ana, &t.loja, &1), Err(Ok(CreditError::Frozen)));
     t.credit.freeze(&ana); // de novo: nada muda
-    assert_eq!(t.vault.buckets().reserved, 0);
-    // Descongelada (o grupo assina também a reserva no cofre), os 700 são reservados de novo.
-    t.env.mock_all_auths_allowing_non_root_auth();
+    // Descongelada, volta a valer sem depender do fundo: o saldo nunca saiu da reserva.
     t.credit.unfreeze(&ana);
     assert!(!t.credit.letter(&ana).unwrap().frozen);
-    assert_eq!(t.vault.buckets().reserved, CARTA - 300);
-    t.credit.redeem(&ana, &t.loja, &700);
-    assert_eq!(t.brl.balance(&t.loja), CARTA);
+    assert_eq!(t.credit.try_cancel(&ana, &0), Err(Ok(CreditError::NotFrozen)), "só se cancela carta congelada");
+    t.credit.redeem(&ana, &t.loja, &200);
+    // Congelada de novo e cancelada: dos 500 que restavam, 200 vão para a Ana (o grupo
+    // calcula o que ela pôs menos o que gastou) e 300 voltam ao fundo livre. A carta fica sem
+    // saldo.
+    t.credit.freeze(&ana);
+    let free_before = t.vault.available();
+    assert_eq!(t.credit.try_cancel(&ana, &-1), Err(Ok(CreditError::InvalidAmount)));
+    assert_eq!(t.credit.cancel(&ana, &200), 300);
+    assert_eq!(t.brl.balance(&ana), 200);
+    assert_eq!(t.vault.available(), free_before + 300);
+    assert_eq!(t.vault.buckets().reserved, 0);
+    assert_eq!(t.credit.letter(&ana).unwrap(), Letter { value: 700, spent: 700, frozen: true });
+    assert_eq!(t.credit.cancel(&ana, &0), 0, "cancelar de novo não libera nada");
+    assert_eq!(t.brl.balance(&t.loja), 500);
+    // A devolução nunca passa do saldo da carta.
+    let bia = Address::generate(&t.env);
+    t.issue(&bia);
+    t.env.mock_all_auths();
+    t.credit.redeem(&bia, &t.loja, &600);
+    t.credit.freeze(&bia);
+    assert_eq!(t.credit.cancel(&bia, &(10 * CARTA)), 0);
+    assert_eq!(t.brl.balance(&bia), CARTA - 600);
     assert_eq!(t.credit.try_freeze(&Address::generate(&t.env)), Err(Ok(CreditError::NoLetter)));
+}
+
+#[test]
+fn cash_out_pays_the_holder_what_is_left_only_by_the_group() {
+    let t = setup();
+    let ana = Address::generate(&t.env);
+    t.issue(&ana);
+    let golpe = Address::generate(&t.env);
+    t.env.mock_auths(&[MockAuth {
+        address: &golpe,
+        invoke: &MockAuthInvoke { contract: &t.credit.address, fn_name: "cash_out", args: (&ana,).into_val(&t.env), sub_invokes: &[] },
+    }]);
+    assert!(t.credit.try_cash_out(&ana).is_err(), "só o grupo");
+    t.env.mock_all_auths();
+    t.credit.redeem(&ana, &t.loja, &400);
+    assert_eq!(t.credit.cash_out(&ana), CARTA - 400);
+    assert_eq!(t.brl.balance(&ana), CARTA - 400);
+    assert_eq!(t.vault.buckets().reserved, 0);
+    assert_eq!(t.credit.letter(&ana).unwrap(), Letter { value: CARTA, spent: CARTA, frozen: false });
+    assert_eq!(t.credit.try_cash_out(&ana), Err(Ok(CreditError::OverLimit)));
+    let bia = Address::generate(&t.env);
+    t.issue(&bia);
+    t.env.mock_all_auths();
+    t.credit.freeze(&bia);
+    assert_eq!(t.credit.try_cash_out(&bia), Err(Ok(CreditError::Frozen)), "carta congelada não vira dinheiro");
 }
 
 #[test]

@@ -52,7 +52,7 @@ npx ctg status --network testnet --strict 2>&1 | grep -E "^ℹ (brl|registry|bea
 step "WASM implantado igual ao compilado neste clone"
 bash scripts/check-wasm.sh
 
-step "demonstração inteira no grafo deste clone (uns 12 minutos)"
+step "demonstração inteira no grafo deste clone (uns 15 minutos)"
 bash scripts/demo.sh
 
 step "fim"

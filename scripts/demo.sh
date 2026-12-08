@@ -3,8 +3,9 @@
 # de 4 cotas e 2 assembleias, com convites, parcelas, lance, sorteio pelo drand conferido no
 # contrato, compra na loja credenciada, recusa na loja não credenciada, todos contemplados e,
 # no fim, o acerto da sobra (art. 32), que cada membro resgata.
-# Leva uns 12 minutos: cada assembleia tem prazo de 3 minutos (period_secs no
-# caatinga.config.ts) e o sorteio espera a rodada do drand fixada no fechamento.
+# Leva uns 15 minutos: cada assembleia tem prazo de 3 minutos (period_secs no
+# caatinga.config.ts), o sorteio espera a rodada do drand fixada no fechamento, e o acerto
+# espera a carência de mais um período depois da última assembleia.
 #
 # Precisa de um grafo recém-implantado (ctg deploy) e das identidades de scripts/identities.sh.
 # Roda no bash 3.2 do macOS e no bash do Linux; usa curl, jq e node.
@@ -207,9 +208,15 @@ withdraw_losing_bids
 
 echo
 echo "== Fim do grupo: $(rd group.state)"
+# Quem ainda não usou a carta compra na loja, menos o último deles, que vai pedir o saldo em
+# dinheiro depois da carência (art. 31).
+CASH=""
 for m in "${MEMBROS[@]}"; do
-  letter=$(rd credit.letter --holder "$m")
-  if [[ $(jq -r .spent <<<"$letter") == 0 ]]; then
+  [[ $(rd credit.letter --holder "$m" | jq -r .spent) == 0 ]] && CASH=$m
+done
+for m in "${MEMBROS[@]}"; do
+  [[ $m == "$CASH" ]] && continue
+  if [[ $(rd credit.letter --holder "$m" | jq -r .spent) == 0 ]]; then
     tx "$m" credit.redeem --holder "$m" --store loja --amount "$(num $((1000 * TBRL)))"
   fi
 done
@@ -217,11 +224,30 @@ echo "  loja recebeu: $(rd brl.balance --id loja)"
 echo "  cofre: $(rd vault.buckets)"
 
 echo
+echo "== Carência: depois da última assembleia, um período para parcelas atrasadas"
+refused loja group.settle
+echo "    (#14: o acerto só abre depois da carência)"
+if [[ -n $CASH ]]; then
+  refused "$CASH" group.cash_out_letter --member "$CASH"
+  echo "    (#14: a carta só vira dinheiro depois da carência)"
+fi
+wait_until $(($(rd group.state | jq -r .deadline) + 6)) "fim da carência"
+
+if [[ -n $CASH ]]; then
+  echo
+  echo "== Carta não usada vira dinheiro (art. 31): $CASH pagou tudo e pede o saldo da carta"
+  before=$(rd brl.balance --id "$CASH" | jq -r .)
+  tx "$CASH" group.cash_out_letter --member "$CASH"
+  echo "    $CASH recebeu $(tbrl $(($(rd brl.balance --id "$CASH" | jq -r .) - before))) tBRL em dinheiro"
+fi
+
+echo
 echo "== Acerto final (art. 32): fundo de reserva e sobra do fundo comum, em partes iguais entre"
 echo "   quem pagou tudo. Qualquer um fecha o acerto e pede o resgate; o dinheiro vai ao membro."
 echo "  a dividir: $(tbrl "$(rd vault.settleable | jq -r .)") tBRL"
 tx loja group.settle
-echo "  parte de cada um: $(tbrl "$(rd group.share | jq -r .)") tBRL"
+echo "  divisão: $(rd group.settlement)"
+echo "  parte de cada um: $(tbrl "$(rd group.claimable --member ana | jq -r .)") tBRL"
 for m in "${MEMBROS[@]}"; do
   tx loja group.claim_share --member "$m"
 done
