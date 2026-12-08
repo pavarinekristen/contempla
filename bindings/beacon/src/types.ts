@@ -1,6 +1,17 @@
 
 
     /**
+ * Versão 2: cada rodada conferida fica registrada num evento.
+ */
+export interface VerifiedEvent {
+  name: "Verified";
+  data: {
+    round: bigint;
+    randomness: Uint8Array;
+  };
+}
+
+/**
  * Error Enum: BeaconError
  */
 export const BeaconError = {
@@ -17,5 +28,5 @@ export const BeaconError = {
 export interface BeaconError {
   message: string;
 }
-    
+    export type ContractEvent = VerifiedEvent;
     

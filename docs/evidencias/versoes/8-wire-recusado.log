@@ -1,0 +1,18 @@
+# v4.2.0, passo 8: o ctg wire tenta ligar o grupo ao sorteador novo, e o contrato recusa: o código não foi aprovado como sorteador   (2026-12-08T06:57:21Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Command failed: stellar contract invoke --id CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL --source-account admin --network testnet -- set_beacon --beacon CCCEPLJ4IL2JVX4CHXS2AX6NT2BY2IUEPCS3MXBUPHIE7BIECZDTJI56
+
+  Code: CAATINGA_INVOKE_FAILED
+
+  Hint: ❌ error: transaction simulation failed: HostError: Error(Contract, #1)
+──────────────────────────────────────────────────
+
+exit=1
+# o motivo, pela simulação da mesma chamada (#1 = NotApproved):
+$ npx ctg read group.set_beacon --network testnet --source admin -- --beacon \CCCEPLJ4IL2JVX4CHXS2AX6NT2BY2IUEPCS3MXBUPHIE7BIECZDTJI56
+Error(Contract, #1)

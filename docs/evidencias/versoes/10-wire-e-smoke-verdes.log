@@ -1,0 +1,43 @@
+# v4.2.0, passo 10: o mesmo ctg wire, agora aceito; os votos são consumidos   (2026-12-08T06:57:52Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Wire complete
+ℹ   vault.set_authorities
+ℹ   credit.set_group
+ℹ   group.set_beacon
+ℹ   registry.accredit
+ℹ   vault.is_wired
+ℹ   credit.is_wired
+ℹ   credit.is_linked
+ℹ   group.is_wired
+ℹ   group.is_beacon
+ℹ   registry.is_accredited
+exit=0
+$ npx ctg read group.votes -- --purpose 2 --hash f463bc6cc73c7804f37c0dcd1a571109aa5d0143b8581a7818f7c1bc2b3d72df   # consumidos
+0
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ credit.is_linked
+✔ group.is_wired
+✔ group.is_beacon
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+✔ Smoke passed (9 reads)
+exit=0
+$ npx ctg status --network testnet --strict
+✔ Project: contempla
+
+ℹ Network: testnet (flag)
+ℹ CONTRACT  CONTRACT ID  WASM HASH  DEPLOYED  BINDINGS  DEPS
+ℹ ────────  ───────────  ─────────  ────────  ────────  ──────────────────────────
+ℹ brl       CBQ4Z…5V5K   5b3a8b4f   ✓         fresh     —
+ℹ registry  CBKGM…NAEM   9df0e5a0   ✓         fresh     —
+ℹ beacon    CCCEP…JI56   f463bc6c   ✓         fresh     —
+ℹ vault     CAKQQ…EMXO   cefe7b77   ✓         fresh     brl
+ℹ credit    CBCBO…UQDR   52628b64   ✓         fresh     registry, vault
+ℹ group     CDUZS…22SL   0aa48cc6   ✓         fresh     brl, vault, credit, beacon
+exit=0

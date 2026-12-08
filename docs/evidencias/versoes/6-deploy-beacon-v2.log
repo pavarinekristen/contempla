@@ -1,0 +1,15 @@
+# v4.2.0, passo 6: sorteador v2 implantado como contrato novo; o antigo vai para o histórico   (2026-12-08T06:57:08Z)
+$ npx ctg deploy beacon --upgrade --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ Deploy complete
+
+ℹ [deployed] beacon
+ℹ   Contract ID: CCCEPLJ4IL2JVX4CHXS2AX6NT2BY2IUEPCS3MXBUPHIE7BIECZDTJI56
+ℹ Artifacts updated: caatinga.artifacts.json
+
+✔ Bindings generated
+ℹ   beacon → ./bindings/beacon
+
+ℹ Next:
+ℹ   npm run dev
+exit=0
