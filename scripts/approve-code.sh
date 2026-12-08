@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 # shellcheck source=scripts/env.sh
 source scripts/env.sh
 usage="uso: bash scripts/approve-code.sh <grupo|sorteador> <hash-do-wasm> <membro>..."
-case ${1:?$usage} in
+name=${1:?$usage}
+case $name in
   grupo) purpose=1 ;;
   sorteador) purpose=2 ;;
   *) echo "$usage"; exit 2 ;;
@@ -29,9 +30,9 @@ for m in "$@"; do
     grep -E "Error|Hint" <<<"$out" | sed 's/^/  /'
     exit 1
   }
-  echo "✓ $m aprovou ${hash:0:12}… para a finalidade $1 ($purpose)"
+  echo "✓ $m aprovou ${hash:0:12}… para a finalidade $name ($purpose)"
 done
 read_group() {
   npx ctg read "group.$1" --network testnet --source admin -- --purpose "\\$purpose" --hash "\\$hash" 2>&1 | tail -1 | sed 's/^ℹ //'
 }
-echo "votos para $1: $(read_group votes), aprovado: $(read_group is_approved)"
+echo "votos para $name: $(read_group votes), aprovado: $(read_group is_approved)"
