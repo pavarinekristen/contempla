@@ -1,0 +1,14 @@
+# v4.2.1, passo 12: o smoke fica vermelho, porque o grupo continua no sorteador v2   (2026-12-08T06:58:20Z)
+$ npx ctg smoke --network testnet --source admin
+ℹ Network: testnet (flag)
+✔ vault.is_wired
+✔ credit.is_wired
+✔ credit.is_linked
+✔ group.is_wired
+✖ group.is_beacon — expect failed
+ℹ   got: false
+✔ registry.is_accredited
+✔ brl.symbol
+✔ beacon.version
+✔ group.version
+exit=1

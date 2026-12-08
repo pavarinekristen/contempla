@@ -1,0 +1,17 @@
+# v4.2.1, passo 13: o wire tenta religar o grupo ao sorteador antigo, e o contrato recusa: os votos da troca anterior foram consumidos, e voltar também precisa de aprovação   (2026-12-08T06:58:24Z)
+$ npx ctg wire --network testnet --source admin
+ℹ Network: testnet (flag)
+
+──────────────────────────────────────────────────
+  ✖ Error
+──────────────────────────────────────────────────
+  Command failed: stellar contract invoke --id CDUZSMZXFV6NHYUNAMDSSD6PZ5I7IKRRFRC5BKNNXDQ2FLELOLLX22SL --source-account admin --network testnet -- set_beacon --beacon CCNDNRRV2TCU5BTGOI4CVSBGBPT4V7OV5WPBZEHSNL5LI6RIA3VP35SD
+
+  Code: CAATINGA_INVOKE_FAILED
+
+  Hint: ❌ error: transaction simulation failed: HostError: Error(Contract, #1)
+──────────────────────────────────────────────────
+
+exit=1
+$ npx ctg read group.set_beacon --network testnet --source admin -- --beacon \CCNDNRRV2TCU5BTGOI4CVSBGBPT4V7OV5WPBZEHSNL5LI6RIA3VP35SD
+Error(Contract, #1)
